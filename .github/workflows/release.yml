@@ -19,8 +19,6 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  VIME_BUILD_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-  VIME_BUILD_DEV: "0"
 
 jobs:
   release:
@@ -30,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.VIME_BUILD_COMMIT }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - uses: dtolnay/rust-toolchain@stable
@@ -46,6 +44,7 @@ jobs:
       - name: Install WiX
         shell: pwsh
         run: |
+          Remove-Item -Recurse -Force target/wix -ErrorAction SilentlyContinue
           dotnet tool install wix --tool-path target/wix --version 6.0.2
           if ($LASTEXITCODE -ne 0) { throw 'Could not install WiX' }
           target/wix/wix.exe extension add WixToolset.UI.wixext/6.0.2
@@ -65,12 +64,11 @@ jobs:
             fi
             tag="$GITHUB_REF_NAME"
           else
-            tag="build-${GITHUB_SHA:0:7}"
+            tag=""
           fi
           {
             echo "VERSION=$version"
             echo "RELEASE_TAG=$tag"
-            echo "VIME_BUILD_COMMITTED_AT=$(git show -s --format=%ct HEAD)"
           } >> "$GITHUB_ENV"
 
       - name: Format
@@ -142,27 +140,6 @@ jobs:
           $name = "ViME-$env:VERSION-windows-x64"
           & ./tests/windows-msi-migration.ps1 -Msi "dist/$name.msi" -Bridge "dist/$name.zip"
 
-      - name: Write latest.json
-        shell: pwsh
-        run: |
-          $name = "ViME-$env:VERSION-windows-x64"
-          $assets = foreach ($file in "$name.msi", "$name.zip") {
-            $item = Get-Item "dist/$file"
-            [ordered]@{
-              name = $item.Name
-              sha256 = (Get-FileHash $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-              size = $item.Length
-            }
-          }
-          $manifest = [ordered]@{
-            version = $env:VERSION
-            commit = $env:VIME_BUILD_COMMIT
-            tag = $env:RELEASE_TAG
-            committed_at = [long]$env:VIME_BUILD_COMMITTED_AT
-            assets = @($assets)
-          }
-          $manifest | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM dist/latest.json
-
       - name: Upload the Windows artifacts
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
@@ -172,72 +149,55 @@ jobs:
             dist/*.msi
             dist/*.zip
             dist/*.sha256
-            dist/latest.json
           if-no-files-found: error
           retention-days: 14
 
       - name: Publish the release
-        if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.ref_type == 'tag' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_COMMIT: ${{ github.event.pull_request.head.sha }}
         run: |
           package="dist/ViME-$VERSION-windows-x64"
-          files=("$package.msi" "$package.msi.sha256" "$package.zip" "$package.zip.sha256" dist/latest.json)
-          exists=false
-          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            exists=true
-          fi
+          files=("$package.msi" "$package.msi.sha256" "$package.zip" "$package.zip.sha256")
 
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             title="ViME $VERSION ($RELEASE_TAG)"
-            notes="$(printf '%s\n\n%s\n%s' "$PR_TITLE" "$PR_URL" "$VIME_BUILD_COMMIT")"
-            if [ "$exists" = true ]; then
+            notes="$(printf '%s\n\n%s\n%s' "$PR_TITLE" "$PR_URL" "$PR_COMMIT")"
+            if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
               if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" > /dev/null 2>&1; then
                 gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$RELEASE_TAG" \
-                  -f sha="$VIME_BUILD_COMMIT" -F force=true > /dev/null
+                  -f sha="$PR_COMMIT" -F force=true > /dev/null
               else
                 gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-                  -f ref="refs/tags/$RELEASE_TAG" -f sha="$VIME_BUILD_COMMIT" > /dev/null
+                  -f ref="refs/tags/$RELEASE_TAG" -f sha="$PR_COMMIT" > /dev/null
               fi
               gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
               gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false \
                 --title "$title" --notes "$notes"
             else
               gh release create "$RELEASE_TAG" "${files[@]}" \
-                --target "$VIME_BUILD_COMMIT" --prerelease --latest=false \
+                --target "$PR_COMMIT" --prerelease --latest=false \
                 --title "$title" --notes "$notes"
             fi
-          elif [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$exists" = true ]; then
+          elif gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
             gh release edit "$GITHUB_REF_NAME" --draft=false
-          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          else
             flags=(--generate-notes)
             notes_file=".github/release-notes/$GITHUB_REF_NAME.md"
             if [[ -f "$notes_file" ]]; then
               flags=(--notes-file "$notes_file")
             fi
-            case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+            case "$GITHUB_REF_NAME" in
+              *-*) flags+=(--prerelease --latest=false) ;;
+              *) flags+=(--latest) ;;
+            esac
             gh release create "$GITHUB_REF_NAME" \
               "${files[@]}" \
               --title "ViME $VERSION" \
               "${flags[@]}"
-          else
-            latest=false
-            if [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA" ]; then
-              latest=true
-            fi
-            title="ViME $VERSION ($RELEASE_TAG)"
-            notes="$(git show -s --format=%s HEAD)"
-            if [ "$exists" = true ]; then
-              gh release upload "$RELEASE_TAG" "${files[@]}" --clobber
-              gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest="$latest" \
-                --title "$title" --notes "$notes"
-            else
-              gh release create "$RELEASE_TAG" "${files[@]}" \
-                --target "$GITHUB_SHA" --latest="$latest" \
-                --title "$title" --notes "$notes"
-            fi
           fi
