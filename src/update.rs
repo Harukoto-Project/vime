@@ -3,16 +3,14 @@ use std::{
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Command, Stdio},
-    sync::{
-        Arc,
-        atomic::Ordering::Relaxed,
-        mpsc::{Receiver, TryRecvError, channel},
-    },
+    sync::mpsc::{Receiver, TryRecvError, channel},
     thread,
 };
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use eframe::egui::{Context, RichText, Ui};
+use semver::Version;
+use serde::Deserialize;
 use tempfile::TempDir;
 use windows_sys::{
     Win32::{
@@ -25,15 +23,14 @@ use windows_sys::{
 use crate::{
     download::{Progress, fetch, file_sha256},
     i18n::{self, Lang, tr, tr_args},
-    release::{
-        self, Build, LATEST, MANIFEST_LIMIT, RELEASE_LIMIT, SIDECAR_LIMIT, parse_manifest,
-        parse_release, verify_sha256,
-    },
     settings::Settings,
     system_one::Client,
 };
 
 pub const VERSION_LABEL: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+const REPOSITORY: &str = "https://github.com/Harukoto-Project/vime";
+const LATEST: &str = "https://api.github.com/repos/Harukoto-Project/vime/releases/latest";
+const PACKAGE_LIMIT: u64 = 1024 * 1024 * 1024;
 const MIGRATION_CHECKSUM: &str = "vime-migration.msi.sha256";
 const MIGRATION_INSTALLER: &str = "vime-migration.msi";
 
@@ -41,8 +38,6 @@ const MIGRATION_INSTALLER: &str = "vime-migration.msi";
 pub struct Update {
     state: State,
     worker: Option<Receiver<io::Result<State>>>,
-    progress: Arc<Progress>,
-    shown: u64,
     restart: bool,
 }
 
@@ -51,7 +46,7 @@ enum State {
     #[default]
     Idle,
     Checking,
-    Preparing(String, u64),
+    Preparing(Version),
     Current,
     NoRelease,
     Ready(Staged),
@@ -70,14 +65,11 @@ impl Update {
         }
         let context = context.clone();
         let (sender, worker) = channel();
-        self.progress = Arc::default();
-        self.shown = 0;
-        let progress = Arc::clone(&self.progress);
         let started = thread::Builder::new()
             .name("vime-update".into())
             .spawn(move || {
-                let result = prepare_update(&progress, |package| {
-                    let _ = sender.send(Ok(State::Preparing(package.label.clone(), package.size)));
+                let result = prepare_update(|version| {
+                    let _ = sender.send(Ok(State::Preparing(version)));
                     context.request_repaint();
                 });
                 let _ = sender.send(result);
@@ -100,18 +92,11 @@ impl Update {
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => State::Failed(io::ErrorKind::Interrupted.into()),
             };
-            if !matches!(state, State::Preparing(..)) {
+            if !matches!(state, State::Preparing(_)) {
                 self.worker = None;
             }
             self.state = state;
             changed = true;
-        }
-        if let State::Preparing(_, total) = self.state {
-            let percent = self.progress.received.load(Relaxed) * 100 / total.max(1);
-            if percent != self.shown {
-                self.shown = percent;
-                changed = true;
-            }
         }
         changed
     }
@@ -132,20 +117,8 @@ impl Update {
         }
     }
 
-    pub fn progress(&self) -> Option<(u64, u64)> {
-        match self.state {
-            State::Preparing(_, total) => {
-                Some((self.progress.received.load(Relaxed).min(total), total))
-            }
-            _ => None,
-        }
-    }
-
     pub fn show(&self, ui: &mut Ui) -> Option<Action> {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(tr("アップデート")).strong());
-            ui.label(RichText::new(format!("v{}", Build::current().label())).weak());
-        });
+        ui.label(RichText::new(tr("アップデート")).strong());
         let mut action = None;
         ui.horizontal_wrapped(|ui| {
             if matches!(self.state, State::Ready(_)) {
@@ -164,10 +137,14 @@ impl Update {
             let status = match &self.state {
                 State::Idle => return,
                 State::Checking => tr("アップデートを確認中…").into(),
-                State::Preparing(label, _) => tr_args("v{0} をダウンロード中…", &[label]),
+                State::Preparing(version) => {
+                    tr_args("v{0} をダウンロード中…", &[&version.to_string()])
+                }
                 State::Current => tr("最新バージョンです").into(),
                 State::NoRelease => tr("公開済みの安定版はありません").into(),
-                State::Ready(staged) => tr_args("終了時に v{0} に更新します", &[&staged.label]),
+                State::Ready(staged) => {
+                    tr_args("終了時に v{0} に更新します", &[&staged.version.to_string()])
+                }
                 State::Failed(error) => tr_args(
                     "アップデートを準備できませんでした ({0})",
                     &[&error.to_string()],
@@ -184,6 +161,62 @@ impl Update {
     }
 }
 
+#[derive(Deserialize)]
+struct Release {
+    tag_name: String,
+    draft: bool,
+    prerelease: bool,
+    assets: Vec<Asset>,
+}
+
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    state: String,
+    size: u64,
+}
+
+impl Release {
+    fn package(&self, installed: &Version) -> io::Result<Option<(Version, u64)>> {
+        if self.draft || self.prerelease {
+            return Ok(None);
+        }
+        let version = self
+            .tag_name
+            .strip_prefix('v')
+            .and_then(|tag| Version::parse(tag).ok())
+            .ok_or(io::ErrorKind::InvalidData)?;
+        if !version.pre.is_empty() || !version.cmp_precedence(installed).is_gt() {
+            return Ok(None);
+        }
+        let package = package_name(&version);
+        let checksum = format!("{package}.sha256");
+        let size = self.assets.iter().find(|asset| {
+            asset.name == package
+                && asset.state == "uploaded"
+                && (1..=PACKAGE_LIMIT).contains(&asset.size)
+        });
+        match size {
+            Some(asset)
+                if self.assets.iter().any(|asset| {
+                    asset.name == checksum
+                        && asset.state == "uploaded"
+                        && (1..=1024).contains(&asset.size)
+                }) =>
+            {
+                Ok(Some((version, asset.size)))
+            }
+            _ => Err(io::Error::other(tr(
+                "Windows x64 用の更新ファイルが見つかりません",
+            ))),
+        }
+    }
+}
+
+fn package_name(version: &Version) -> String {
+    format!("ViME-{version}-windows-x64.msi")
+}
+
 fn read_response(url: &str, limit: usize) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     Client::download(url, |chunk| {
@@ -196,46 +229,39 @@ fn read_response(url: &str, limit: usize) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn prepare_update(
-    progress: &Progress,
-    preparing: impl FnOnce(&release::Package),
-) -> io::Result<State> {
-    let response = match read_response(LATEST, RELEASE_LIMIT) {
+fn read_checksum(data: &[u8], package: &str) -> io::Result<String> {
+    let text = std::str::from_utf8(data).map_err(|_| io::ErrorKind::InvalidData)?;
+    let (hash, filename) = text
+        .trim()
+        .split_once("  ")
+        .ok_or(io::ErrorKind::InvalidData)?;
+    if filename != package || hash.len() != 64 || !hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+    {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(hash.to_ascii_lowercase())
+}
+
+fn prepare_update(preparing: impl FnOnce(Version)) -> io::Result<State> {
+    let response = match read_response(LATEST, 2 * 1024 * 1024) {
         Ok(response) => response,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(State::NoRelease),
         Err(error) => return Err(error),
     };
-    let release = parse_release(&response)?;
-    if !release.is_stable() {
-        return Ok(State::NoRelease);
-    }
-    let manifest = release
-        .manifest_url()
-        .map(|url| parse_manifest(&read_response(&url, MANIFEST_LIMIT)?))
-        .transpose()?;
-    let Some(package) = release.package(manifest.as_ref(), &Build::current())? else {
+    let release: Release = serde_json::from_slice(&response)?;
+    let installed = Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo package version");
+    let Some((version, bytes)) = release.package(&installed)? else {
         return Ok(State::Current);
     };
-    preparing(&package);
-    let sidecar = package
-        .sidecar
-        .as_deref()
-        .map(|url| read_response(url, SIDECAR_LIMIT))
-        .transpose()?;
-    let checksum = package.expected_sha256(sidecar.as_deref())?;
+    preparing(version.clone());
+    let package = package_name(&version);
+    let url = format!("{REPOSITORY}/releases/download/v{version}/{package}").replace('+', "%2B");
+    let checksum = read_checksum(&read_response(&format!("{url}.sha256"), 1024)?, &package)?;
     let staging = tempfile::Builder::new().prefix("vime-update-").tempdir()?;
-    let file = fetch(
-        &package.url,
-        package.size,
-        &checksum,
-        staging.path(),
-        progress,
-    )?;
-    let installer = staging.path().join(&package.name);
-    file.persist(&installer)?;
+    let file = fetch(&url, bytes, &checksum, staging.path(), &Progress::default())?;
+    file.persist(staging.path().join(package))?;
     Ok(State::Ready(Staged {
-        label: package.label,
-        installer,
+        version,
         staging,
         checksum,
     }))
@@ -250,22 +276,19 @@ fn system_tool(name: &str) -> io::Result<PathBuf> {
 }
 
 struct Staged {
-    label: String,
-    installer: PathBuf,
+    version: Version,
     staging: TempDir,
     checksum: String,
 }
 
 impl Staged {
-    fn verify(&self) -> io::Result<()> {
-        verify_sha256(&file_sha256(&self.installer)?, Some(&self.checksum))
-    }
-
     fn launch(self, restart: bool) -> io::Result<()> {
-        self.verify()?;
         installer(restart)?
             .env("VIME_UPDATE_STAGING", self.staging.path())
-            .env("VIME_UPDATE_MSI", &self.installer)
+            .env(
+                "VIME_UPDATE_MSI",
+                self.staging.path().join(package_name(&self.version)),
+            )
             .env("VIME_UPDATE_CHECKSUM", &self.checksum)
             .env("VIME_UPDATE_CURRENT_EXE", env::current_exe()?)
             .spawn()?;
@@ -395,19 +418,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn refuses_to_launch_a_modified_installer() {
-        let staging = tempfile::tempdir().unwrap();
-        let installer = staging.path().join("vime.msi");
-        std::fs::write(&installer, b"abc").unwrap();
-        let staged = Staged {
-            label: "1.2.0".into(),
-            installer,
-            staging,
-            checksum: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad".into(),
-        };
-        assert!(staged.verify().is_ok());
-        std::fs::write(&staged.installer, b"abd").unwrap();
-        assert!(staged.verify().is_err());
-        assert!(staged.launch(false).is_err());
+    fn accepts_only_newer_stable_windows_packages() {
+        let mut release: Release = serde_json::from_str(
+            r#"{
+                "tag_name": "v0.10.0", "draft": false, "prerelease": false,
+                "assets": [
+                    {"name":"ViME-0.10.0-windows-x64.zip","state":"uploaded","size":150},
+                    {"name":"ViME-0.10.0-windows-x64.zip.sha256","state":"uploaded","size":95},
+                    {"name":"ViME-0.10.0-windows-x64.msi","state":"uploaded","size":200},
+                    {"name":"ViME-0.10.0-windows-x64.msi.sha256","state":"uploaded","size":95}
+                ]
+            }"#,
+        )
+        .unwrap();
+        let installed = Version::new(0, 9, 0);
+        assert_eq!(
+            release.package(&installed).unwrap(),
+            Some((Version::new(0, 10, 0), 200))
+        );
+        assert!(release.package(&Version::new(0, 10, 0)).unwrap().is_none());
+        assert!(release.package(&Version::new(1, 0, 0)).unwrap().is_none());
+        release.prerelease = true;
+        assert!(release.package(&installed).unwrap().is_none());
+        release.prerelease = false;
+        release.assets.pop();
+        assert!(release.package(&installed).is_err());
+    }
+
+    #[test]
+    fn verifies_checksum_filename_and_digest_format() {
+        let package = package_name(&Version::new(0, 10, 0));
+        let hash = "AB".repeat(32);
+        let sidecar = format!("{hash}  {package}\r\n");
+        assert_eq!(
+            read_checksum(sidecar.as_bytes(), &package).unwrap(),
+            hash.to_lowercase()
+        );
+        assert!(read_checksum(sidecar.as_bytes(), "other.zip").is_err());
+        assert!(read_checksum(format!("xyz  {package}").as_bytes(), &package).is_err());
     }
 }
