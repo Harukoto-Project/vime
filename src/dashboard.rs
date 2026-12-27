@@ -243,7 +243,25 @@ fn settings(
         }
     });
     ui.add_space(12.);
-    update.show(ui).map(Command::Update).or(command)
+    show_update(ui, update).map(Command::Update).or(command)
+}
+
+pub fn show_update(ui: &mut Ui, update: &Update) -> Option<update::Action> {
+    let action = update.show(ui);
+    if let Some((received, total)) = update.progress() {
+        widgets::progress(
+            ui,
+            received as f32 / total.max(1) as f32,
+            format!(
+                "{:.0} / {:.0} MB",
+                received as f64 / 1_000_000.,
+                total as f64 / 1_000_000.
+            ),
+        );
+        ui.ctx()
+            .request_repaint_after(std::time::Duration::from_millis(150));
+    }
+    action
 }
 
 pub fn destination_options(ui: &mut Ui, destination: &mut Destination) {

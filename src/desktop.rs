@@ -1125,7 +1125,7 @@ impl App {
             ui.add_space(10.);
             ui.separator();
             ui.add_space(10.);
-            if let Some(action) = self.update.show(ui) {
+            if let Some(action) = dashboard::show_update(ui, &self.update) {
                 self.update_action(action, ui.ctx());
             }
             ui.add_space(10.);
