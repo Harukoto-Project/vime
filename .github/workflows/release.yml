@@ -44,6 +44,7 @@ jobs:
       - name: Install WiX
         shell: pwsh
         run: |
+          Remove-Item -Recurse -Force target/wix -ErrorAction SilentlyContinue
           dotnet tool install wix --tool-path target/wix --version 6.0.2
           if ($LASTEXITCODE -ne 0) { throw 'Could not install WiX' }
           target/wix/wix.exe extension add WixToolset.UI.wixext/6.0.2
