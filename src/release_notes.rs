@@ -210,8 +210,20 @@ mod tests {
             Some("1.2.1")
         );
         assert!(!Settings::saved(directory.path()));
+    }
+
+    #[test]
+    fn a_saved_fresh_install_stays_quiet_on_the_next_launch() {
+        let directory = tempfile::tempdir().unwrap();
+        let (settings, _) = launch(directory.path(), "1.2.1");
         settings.save(directory.path()).unwrap();
-        assert!(!launch(directory.path(), "1.2.1").1);
+        assert!(Settings::saved(directory.path()));
+        let (settings, show) = launch(directory.path(), "1.2.1");
+        assert!(!show);
+        assert_eq!(
+            settings.last_seen_release_notes_version.as_deref(),
+            Some("1.2.1")
+        );
     }
 
     #[test]

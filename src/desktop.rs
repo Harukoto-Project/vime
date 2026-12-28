@@ -445,6 +445,7 @@ impl App {
         let now = Instant::now();
         if self.vr.is_none() && self.reconnect.poll(now, steamvr::server_running) {
             self.connect(context);
+            context.request_repaint();
         }
         if let Some(wait) = self.reconnect.wait(now) {
             context.request_repaint_after(wait);
@@ -1926,7 +1927,6 @@ impl eframe::App for App {
         if std::mem::take(&mut self.auto_connect) {
             self.connect(context);
         }
-        self.poll_reconnect(context);
         if self.hotkeys.as_ref().is_some_and(Hotkeys::pressed) {
             self.toggle();
         }
@@ -1979,6 +1979,7 @@ impl eframe::App for App {
         {
             self.keyboard_action(action);
         }
+        self.poll_reconnect(context);
         let now = Instant::now();
         self.poll_osc_typing(context, now);
         let desktop_minimized = context.input(|input| input.viewport().minimized == Some(true));

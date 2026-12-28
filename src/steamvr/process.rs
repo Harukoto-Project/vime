@@ -25,13 +25,9 @@ pub fn server_running() -> bool {
             .iter()
             .position(|&unit| unit == 0)
             .unwrap_or(entry.szExeFile.len());
-        found = length == SERVER.len()
-            && entry.szExeFile[..length]
-                .iter()
-                .zip(SERVER.bytes())
-                .all(|(&unit, byte)| {
-                    u8::try_from(unit).is_ok_and(|unit| unit.eq_ignore_ascii_case(&byte))
-                });
+        found = char::decode_utf16(entry.szExeFile[..length].iter().copied())
+            .map(|unit| unit.map(|character| character.to_ascii_lowercase()))
+            .eq(SERVER.chars().map(Ok));
         next = unsafe { Process32NextW(snapshot, &mut entry) };
     }
     unsafe { CloseHandle(snapshot) };
