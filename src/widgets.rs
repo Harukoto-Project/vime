@@ -83,7 +83,7 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
             let tone = tone(ui, &response, *checked);
             ui.painter().rect(
                 rect,
-                5.,
+                4.,
                 tone.fill,
                 Stroke::new(1., tone.border),
                 StrokeKind::Inside,
@@ -99,7 +99,7 @@ pub fn checkbox(ui: &mut Ui, checked: &mut bool, text: impl Into<WidgetText>) ->
                     tick,
                 ));
             }
-            focus_ring(ui, &response, rect, 5.);
+            focus_ring(ui, &response, rect, 4.);
             if response.hovered() && ui.is_enabled() {
                 ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
             }
@@ -306,7 +306,7 @@ impl<N: Numeric> Widget for Slider<'_, N> {
                 accent,
             );
             if enabled && (response.hovered() || response.dragged()) {
-                painter.circle_filled(center, HANDLE_RADIUS + 5., accent.gamma_multiply(0.22));
+                painter.circle_filled(center, HANDLE_RADIUS + 4., palette.selected);
             }
             painter.circle(center, HANDLE_RADIUS, accent, Stroke::new(2., palette.key));
             focus_ring(
@@ -375,16 +375,16 @@ pub fn text_input(value: &mut String) -> TextEdit<'_> {
         .min_size(vec2(0., 32.))
 }
 
-/// A progress bar in the accent color, with `text` inside.
 pub fn progress(ui: &mut Ui, fraction: f32, text: impl Into<WidgetText>) -> Response {
     let palette = Palette::of(ui.ctx());
-    ui.add(
+    let response = ui.add(
         ProgressBar::new(fraction)
-            .text(text)
             .fill(palette.accent)
-            .desired_height(18.)
-            .corner_radius(9),
-    )
+            .desired_height(8.)
+            .corner_radius(4),
+    );
+    ui.label(text);
+    response
 }
 
 #[cfg(test)]

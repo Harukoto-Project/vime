@@ -57,7 +57,7 @@ VRChat에 입력 중 상태를 표시하려면 **설정 → VRChat에 입력 중
 
 SteamVR 대시보드의 **ViME** 탭에서도 키보드와 전송 설정을 열고 컨트롤러 할당을 편집할 수 있습니다.
 
-Windows 앱의 **설정**에서 OSC 알림음, 키보드 열기 및 닫기 단축키, VR 키보드 너비, 키보드 테마(**다크** 또는 **라이트**)를 바꿀 수 있습니다. 테마는 VR 키보드와 Windows 앱에 모두 적용됩니다. 설정은 `%LOCALAPPDATA%\ViME\settings.json`에 저장됩니다.
+Windows 앱의 **연결 및 표시** 페이지에서 OSC 알림음, 키보드 열기 및 닫기 단축키, VR 키보드 너비, 키보드 테마(**다크** 또는 **라이트**)를 바꿀 수 있습니다. 키보드 테마는 VR 키보드와 SteamVR 대시보드에 적용됩니다. Windows 앱은 Windows의 라이트·다크 설정을 따릅니다. 설정은 `%LOCALAPPDATA%\ViME\settings.json`에 저장됩니다.
 
 Windows에 Noto Sans JP가 설치되어 있으면 이 글꼴을 사용합니다. 없으면 Segoe UI와 Windows의 일본어·한국어 시스템 글꼴로 대체합니다.
 

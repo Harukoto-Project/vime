@@ -234,7 +234,7 @@ fn make_target(gl: &glow::Context, size: [u32; 2]) -> Result<Target, String> {
         if !complete {
             gl.delete_framebuffer(framebuffer);
             gl.delete_texture(texture);
-            return Err(tr("VR の描画先を作成できません").into());
+            return Err(tr("VRの描画先を作成できません").into());
         }
         Ok(Target {
             framebuffer,

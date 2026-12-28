@@ -138,12 +138,12 @@ impl Update {
                 State::Idle => return,
                 State::Checking => tr("アップデートを確認中…").into(),
                 State::Preparing(version) => {
-                    tr_args("v{0} をダウンロード中…", &[&version.to_string()])
+                    tr_args("v{0}をダウンロード中…", &[&version.to_string()])
                 }
                 State::Current => tr("最新バージョンです").into(),
                 State::NoRelease => tr("公開済みの安定版はありません").into(),
                 State::Ready(staged) => {
-                    tr_args("終了時に v{0} に更新します", &[&staged.version.to_string()])
+                    tr_args("終了時にv{0}に更新します", &[&staged.version.to_string()])
                 }
                 State::Failed(error) => tr_args(
                     "アップデートを準備できませんでした ({0})",
@@ -207,7 +207,7 @@ impl Release {
                 Ok(Some((version, asset.size)))
             }
             _ => Err(io::Error::other(tr(
-                "Windows x64 用の更新ファイルが見つかりません",
+                "Windows x64用の更新ファイルが見つかりません",
             ))),
         }
     }

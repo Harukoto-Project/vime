@@ -25,9 +25,10 @@ impl Hotkeys {
     }
 
     pub fn prepare(&self, shortcut: &str) -> Result<HotKey, String> {
-        let key: HotKey = shortcut.trim().parse().map_err(|_| {
-            tr("ショートカットは Ctrl+Shift+F8 のように入力してください").to_owned()
-        })?;
+        let key: HotKey = shortcut
+            .trim()
+            .parse()
+            .map_err(|_| tr("ショートカットはCtrl+Shift+F8のように入力してください").to_owned())?;
         if self.current != Some(key) {
             self.manager.register(key).map_err(|error| {
                 tr_args(
