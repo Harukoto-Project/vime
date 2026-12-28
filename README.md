@@ -57,7 +57,7 @@ To show when you are typing, turn on **Settings → Send typing status to VRChat
 
 The **ViME** tab in the SteamVR dashboard gives you access to the keyboard, output settings, and controller bindings.
 
-In the Windows app’s **Settings**, you can change the OSC notification sound, toggle shortcut, VR keyboard width, and keyboard theme (**Dark** or **Light**). The theme applies to the VR keyboard and the Windows app. Settings are stored at `%LOCALAPPDATA%\ViME\settings.json`.
+On the Windows app’s **Connection** page, you can change the OSC notification sound, toggle shortcut, VR keyboard width, and keyboard theme (**Dark** or **Light**). The keyboard theme applies to the VR keyboard and the SteamVR dashboard. The Windows app follows the Windows light or dark setting. Settings are stored at `%LOCALAPPDATA%\ViME\settings.json`.
 
 ViME uses Noto Sans JP when it is installed on Windows. Otherwise it falls back to Segoe UI and the Windows Japanese and Korean system fonts.
 

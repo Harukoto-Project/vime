@@ -2,6 +2,7 @@ use super::{
     DashboardEvent, Frame, KeyFeedback, KeyboardTargets, Result, SteamVr, abi,
     abi::{ActionPose, ActionSet, Digital, Event, Input, Matrix, Overlay, System},
     checked, geometry,
+    lifecycle::Loss,
 };
 use std::{
     sync::{
@@ -15,6 +16,8 @@ use std::{
 const IDLE_INTERVAL: Duration = Duration::from_millis(33);
 const DEFAULT_FRAME_INTERVAL: Duration = Duration::from_millis(16);
 const MAX_PENDING_INPUTS: usize = 128;
+const HEALTH_INTERVAL: Duration = Duration::from_secs(1);
+const MAX_HEALTH_FAILURES: u32 = 3;
 const CURSOR_SIZE: u32 = 24;
 const CURSOR_SCALE_PRESSED: f32 = 8. / 6.5;
 
@@ -79,20 +82,34 @@ impl VrWorker {
             .spawn(move || {
                 let mut display = DisplayTiming::read(&system);
                 let mut refresh_timing = Instant::now() + Duration::from_secs(1);
+                let mut health_check = Instant::now() + HEALTH_INTERVAL;
+                let mut health_failures = 0;
                 while !worker_stop.load(Ordering::Relaxed) {
-                    let (notify, quit, active) = {
+                    let (notify, lost, active) = {
                         let mut state = worker_state.lock().unwrap();
-                        let changed = state.poll(&system, dashboard, &display);
+                        let mut changed = state.poll(&system, dashboard, &display);
+                        if state.frame.lost.is_none() && Instant::now() >= health_check {
+                            health_check = Instant::now() + HEALTH_INTERVAL;
+                            health_failures = if state.responds() {
+                                0
+                            } else {
+                                health_failures + 1
+                            };
+                            if health_failures >= MAX_HEALTH_FAILURES {
+                                state.frame.lost = Some(Loss::Unresponsive);
+                                changed = true;
+                            }
+                        }
                         // A single wake covers all input queued before the UI drains it.
                         let notify = changed && !std::mem::replace(&mut state.pending, true);
                         let active = state.frame.dashboard_active
                             || (state.panel.is_some() && !state.frame.dashboard_visible);
-                        (notify, state.frame.quit, active)
+                        (notify, state.frame.lost.is_some(), active)
                     };
                     if notify {
                         wake_ui();
                     }
-                    if quit {
+                    if lost {
                         break;
                     }
                     if active {
@@ -218,8 +235,13 @@ impl ControllerState {
             dashboard_visible: self.frame.dashboard_visible,
             dashboard_active: self.frame.dashboard_active,
             dashboard_events: std::mem::take(&mut self.frame.dashboard_events),
-            quit: self.frame.quit,
+            lost: self.frame.lost,
         }
+    }
+
+    fn responds(&self) -> bool {
+        let mut width = 0.;
+        self.overlay.width(self.keyboard, &mut width) == 0
     }
 
     pub fn open_bindings(&self, desktop: bool) -> i32 {
@@ -275,7 +297,7 @@ impl ControllerState {
                 break;
             }
             if event.kind == abi::QUIT {
-                self.frame.quit = true;
+                self.frame.lost = Some(Loss::Quit);
                 return true;
             }
         }

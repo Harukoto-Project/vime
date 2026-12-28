@@ -1,51 +1,50 @@
-{0} を取得できません	Could not get {0}	{0}을(를) 가져올 수 없습니다
+{0}を取得できません	Could not get {0}	{0}을(를) 가져올 수 없습니다
 {0}に失敗しました (OpenVR {1})	{0} failed (OpenVR {1})	{0} 실패 (OpenVR {1})
 2ボル式で入力 · 한/영で英数字に切り替え	Dubeolsik layout · 한/영 switches to direct input	두벌식으로 입력 · 한/영으로 영숫자 전환
-LOCALAPPDATA が見つかりません	LOCALAPPDATA was not found	LOCALAPPDATA를 찾을 수 없습니다
-OpenGL を初期化できません	Could not initialize OpenGL	OpenGL을 초기화할 수 없습니다
-OSC ポートまたはキーボード幅が範囲外です	The OSC port or keyboard width is out of range	OSC 포트 또는 키보드 너비가 범위를 벗어났습니다
+LOCALAPPDATAが見つかりません	LOCALAPPDATA was not found	LOCALAPPDATA를 찾을 수 없습니다
+OpenGLを初期化できません	Could not initialize OpenGL	OpenGL을 초기화할 수 없습니다
+OSCポートまたはキーボード幅が範囲外です	The OSC port or keyboard width is out of range	OSC 포트 또는 키보드 너비가 범위를 벗어났습니다
 OSCパケットを送信しました	Sent the OSC packet	OSC 패킷을 전송했습니다
-OSCQuery で自動検出	Discover via OSCQuery	OSCQuery로 자동 검색
+OSCQueryで自動検出	Discover via OSCQuery	OSCQuery로 자동 검색
 検出済み · UDP {0}	Detected · UDP {0}	검색됨 · UDP {0}
-未検出時の UDP ポート	Fallback UDP port	검색되지 않을 때의 UDP 포트
-SteamVR アクションセットを取得	Getting the SteamVR action set	SteamVR 액션 세트 가져오기
-SteamVR アクションを取得	Getting the SteamVR action	SteamVR 액션 가져오기
-SteamVR アプリを関連付け	Linking the SteamVR app	SteamVR 앱 연결
-SteamVR アプリ入力	SteamVR app input	SteamVR 앱 입력
-SteamVR が見つかりません	SteamVR was not found	SteamVR을 찾을 수 없습니다
-SteamVR コントローラーを取得	Getting the SteamVR controller	SteamVR 컨트롤러 가져오기
-SteamVR ダッシュボードに ViME を追加	Adding ViME to the SteamVR dashboard	SteamVR 대시보드에 ViME 추가
-SteamVR との接続が終了しました	The SteamVR connection ended	SteamVR 연결이 종료되었습니다
-SteamVR に接続	Connect to SteamVR	SteamVR에 연결
-SteamVR 起動時の ViME 自動起動がオフです	ViME won’t start with SteamVR	SteamVR 시작 시 ViME 자동 실행이 꺼져 있습니다
-SteamVR の「スタートアップ／シャットダウン」→「スタートアップオーバーレイアプリを選択」で ViME をオンにしてください。	In SteamVR, go to Startup / Shutdown → Choose Startup Overlay Apps and turn on ViME.	SteamVR의 시작/종료 → 시작 오버레이 앱 선택에서 ViME를 켜세요.
-SteamVR への接続	Connecting to SteamVR	SteamVR 연결
-SteamVR のパスをUTF-8に変換できません	Could not convert the SteamVR path to UTF-8	SteamVR 경로를 UTF-8로 변환할 수 없습니다
-SteamVR バインド画面を開く	Opening the SteamVR binding screen	SteamVR 바인딩 화면 열기
-SteamVR向け IMEキーボード	IME keyboard for SteamVR	SteamVR용 IME 키보드
-UDP ポート	UDP port	UDP 포트
-ViME を SteamVR に登録	Registering ViME with SteamVR	SteamVR에 ViME 등록
-VR キーボード	VR keyboard	VR 키보드
-VR テクスチャの透過を設定	Setting VR texture transparency	VR 텍스처 투명도 설정
-VR では右スティック押し込みで開閉し、左右のトリガーでキーを選びます。	In VR, click the right stick to open or close the keyboard and pull either trigger to press a key.	VR에서는 오른쪽 스틱을 눌러 키보드를 열고 닫으며, 좌우 트리거로 키를 선택합니다.
-VR の割り当てを編集	Edit VR bindings	VR 컨트롤러 설정 편집
-VR の描画先を作成できません	Could not create the VR render target	VR 렌더링 대상을 만들 수 없습니다
-VRChat の OSC を有効にしてください	Enable OSC in VRChat	VRChat에서 OSC를 활성화하세요
-VRChat の上限は144文字・9行です	VRChat allows up to 144 characters and 9 lines	VRChat의 제한은 144자·9줄입니다
+未検出時のUDPポート	Fallback UDP port	검색되지 않을 때의 UDP 포트
+SteamVRアクションセットを取得	Getting the SteamVR action set	SteamVR 액션 세트 가져오기
+SteamVRアクションを取得	Getting the SteamVR action	SteamVR 액션 가져오기
+SteamVRアプリを関連付け	Linking the SteamVR app	SteamVR 앱 연결
+SteamVRアプリ入力	SteamVR app input	SteamVR 앱 입력
+SteamVRが見つかりません	SteamVR was not found	SteamVR을 찾을 수 없습니다
+SteamVRコントローラーを取得	Getting the SteamVR controller	SteamVR 컨트롤러 가져오기
+SteamVRダッシュボードにViMEを追加	Adding ViME to the SteamVR dashboard	SteamVR 대시보드에 ViME 추가
+SteamVRとの接続が終了しました	The SteamVR connection ended	SteamVR 연결이 종료되었습니다
+SteamVRに接続	Connect to SteamVR	SteamVR에 연결
+SteamVR起動時のViME自動起動がオフです	ViME won’t start with SteamVR	SteamVR 시작 시 ViME 자동 실행이 꺼져 있습니다
+SteamVRの「スタートアップ／シャットダウン」→「スタートアップオーバーレイアプリを選択」でViMEをオンにしてください。	In SteamVR, go to Startup / Shutdown → Choose Startup Overlay Apps and turn on ViME.	SteamVR의 시작/종료 → 시작 오버레이 앱 선택에서 ViME를 켜세요.
+SteamVRへの接続	Connecting to SteamVR	SteamVR 연결
+SteamVRのパスをUTF-8に変換できません	Could not convert the SteamVR path to UTF-8	SteamVR 경로를 UTF-8로 변환할 수 없습니다
+SteamVRバインド画面を開く	Opening the SteamVR binding screen	SteamVR 바인딩 화면 열기
+SteamVR向けIMEキーボード	IME keyboard for SteamVR	SteamVR용 IME 키보드
+UDPポート	UDP port	UDP 포트
+ViMEをSteamVRに登録	Registering ViME with SteamVR	SteamVR에 ViME 등록
+VRキーボード	VR keyboard	VR 키보드
+VRテクスチャの透過を設定	Setting VR texture transparency	VR 텍스처 투명도 설정
+VRでは右スティック押し込みで開閉し、左右のトリガーでキーを選びます。	In VR, click the right stick to open or close the keyboard and pull either trigger to press a key.	VR에서는 오른쪽 스틱을 눌러 키보드를 열고 닫으며, 좌우 트리거로 키를 선택합니다.
+VRの割り当てを編集	Edit VR bindings	VR 컨트롤러 설정 편집
+VRの描画先を作成できません	Could not create the VR render target	VR 렌더링 대상을 만들 수 없습니다
+VRChatのOSCを有効にしてください	Enable OSC in VRChat	VRChat에서 OSC를 활성화하세요
+VRChatの上限は144文字・9行です	VRChat allows up to 144 characters and 9 lines	VRChat의 제한은 144자·9줄입니다
 VRChat側でOSCを有効にしてください	Enable OSC in VRChat	VRChat에서 OSC를 활성화하세요
-VRアプリの入力欄を開き、Windows で前面にします	Open a text field in the VR app and bring it to the front in Windows	VR 앱의 입력란을 열고 Windows에서 앞으로 가져옵니다
-VRアプリの入力欄を開き、Windowsでそのアプリを前面にしてください	Open a text field in the VR app and bring that app to the front in Windows	VR 앱의 입력란을 열고 Windows에서 해당 앱을 앞으로 가져오세요
 VRアプリの入力欄を開き、Windowsで前面にします	Open a text field in the VR app and bring it to the front in Windows	VR 앱의 입력란을 열고 Windows에서 앞으로 가져옵니다
+VRアプリの入力欄を開き、Windowsでそのアプリを前面にしてください	Open a text field in the VR app and bring that app to the front in Windows	VR 앱의 입력란을 열고 Windows에서 해당 앱을 앞으로 가져오세요
 VRキーボードの幅を変更	Resizing the VR keyboard	VR 키보드 너비 변경
 VRキーボードを作成	Creating the VR keyboard	VR 키보드 만들기
 VRキーボードを配置	Placing the VR keyboard	VR 키보드 배치
 VRキーボードを表示	Showing the VR keyboard	VR 키보드 표시
 VRキーボードを描画	Rendering the VR keyboard	VR 키보드 그리기
 VRキーボードを閉じる	Hiding the VR keyboard	VR 키보드 숨기기
-Windows ショートカットを初期化できません ({0})	Could not initialize the Windows shortcut ({0})	Windows 단축키를 초기화할 수 없습니다 ({0})
-Windows ショートカットを設定できません	Could not set the Windows shortcut	Windows 단축키를 설정할 수 없습니다
-Windows の開閉キー  {0}	Windows toggle key  {0}	Windows 열기/닫기 키  {0}
-Windows 開閉ショートカット	Windows toggle shortcut	Windows 열기/닫기 단축키
+Windowsショートカットを初期化できません ({0})	Could not initialize the Windows shortcut ({0})	Windows 단축키를 초기화할 수 없습니다 ({0})
+Windowsショートカットを設定できません	Could not set the Windows shortcut	Windows 단축키를 설정할 수 없습니다
+Windowsの開閉キー  {0}	Windows toggle key  {0}	Windows 열기/닫기 키  {0}
+Windows開閉ショートカット	Windows toggle shortcut	Windows 열기/닫기 단축키
 キーボード	Keyboard	키보드
 キーボードプレビュー	Keyboard preview	키보드 미리보기
 キーボードを開く	Open keyboard	키보드 열기
@@ -55,10 +54,10 @@ Windows 開閉ショートカット	Windows toggle shortcut	Windows 열기/닫�
 テーマを切り替え	Switch theme	테마 전환
 ライト	Light	라이트
 ダーク	Dark	다크
-このプロセスは既に SteamVR に接続しています	This process is already connected to SteamVR	이 프로세스는 이미 SteamVR에 연결되어 있습니다
+このプロセスは既にSteamVRに接続しています	This process is already connected to SteamVR	이 프로세스는 이미 SteamVR에 연결되어 있습니다
 コントローラーの割り当てを編集	Edit controller bindings	컨트롤러 설정 편집
 コントローラー設定を読み込み	Loading the controller configuration	컨트롤러 설정 불러오기
-ショートカットは Ctrl+Shift+F8 のように入力してください	Enter a shortcut such as Ctrl+Shift+F8	단축키는 Ctrl+Shift+F8 형식으로 입력하세요
+ショートカットはCtrl+Shift+F8のように入力してください	Enter a shortcut such as Ctrl+Shift+F8	단축키는 Ctrl+Shift+F8 형식으로 입력하세요
 ショートカットを登録できません ({0})	Could not register the shortcut ({0})	단축키를 등록할 수 없습니다 ({0})
 スペース	Space	스페이스
 ダッシュボードのパネル幅を設定	Setting the dashboard panel width	대시보드 패널 너비 설정
@@ -86,7 +85,7 @@ Windows 開閉ショートカット	Windows toggle shortcut	Windows 열기/닫�
 設定を保存	Save settings	설정 저장
 設定を保存しました	Settings saved	설정을 저장했습니다
 設定を保存できません ({0})	Could not save settings ({0})	설정을 저장할 수 없습니다 ({0})
-先に SteamVR に接続してください	Connect to SteamVR first	먼저 SteamVR에 연결하세요
+先にSteamVRに接続してください	Connect to SteamVR first	먼저 SteamVR에 연결하세요
 送信	Send	전송
 全消去	Clear all	모두 지우기
 前の文節	Previous clause	이전 구절
@@ -110,52 +109,52 @@ Windows 開閉ショートカット	Windows toggle shortcut	Windows 열기/닫�
 変換	Convert	변환
 未接続	Not connected	연결 안 됨
 無効	Off	끔
-System One 互換	System One compatible	System One 호환
-System One の HTTP または HTTPS URL を入力してください	Enter an HTTP or HTTPS URL for System One	System One의 HTTP 또는 HTTPS URL을 입력하세요
+System One互換	System One compatible	System One 호환
+System OneのHTTPまたはHTTPS URLを入力してください	Enter an HTTP or HTTPS URL for System One	System One의 HTTP 또는 HTTPS URL을 입력하세요
 誤字修正	Typo correction	오타 수정
 モデル名（任意）	Model name (optional)	모델 이름(선택 사항)
 判定時は対象の語と前後の一部が設定先へ送信されます	The selected service receives the word and a short excerpt around it for evaluation.	판정 시 대상 단어와 앞뒤 일부가 설정된 서비스로 전송됩니다.
 誤字判定に失敗しました ({0})	Typo evaluation failed ({0})	오타 판정 실패 ({0})
 d1-2B（ローカル）	d1-2B (local)	d1-2B (로컬)
 d1-2B（API）	d1-2B (API)	d1-2B (API)
-入力の判定はこの PC 内で行います	Input is evaluated on this PC.	이 PC 내에서 입력을 판정합니다.
-モデルをダウンロード（約 {0} GB）	Download model (about {0} GB)	모델 다운로드(약 {0} GB)
+入力の判定はこのPC内で行います	Input is evaluated on this PC.	이 PC 내에서 입력을 판정합니다.
+モデルをダウンロード（約{0} GB）	Download model (about {0} GB)	모델 다운로드(약 {0} GB)
 ダウンロードを中止	Cancel download	다운로드 취소
-d1-2B Q4_K_M をダウンロード済み	d1-2B Q4_K_M downloaded	d1-2B Q4_K_M 다운로드 완료
+d1-2B Q4_K_Mをダウンロード済み	d1-2B Q4_K_M downloaded	d1-2B Q4_K_M 다운로드 완료
 モデルのライセンス	Model license	모델 라이선스
 モデルを取得できませんでした ({0})	Could not download the model ({0})	모델을 다운로드하지 못했습니다 ({0})
-先に d1-2B モデルをダウンロードしてください	Download the d1-2B model first	d1-2B 모델을 먼저 다운로드하세요
-d1-2B の起動がタイムアウトしました	d1-2B startup timed out	d1-2B 시작 시간이 초과되었습니다
-d1-2B を起動できませんでした	Could not start d1-2B	d1-2B를 시작하지 못했습니다
+先にd1-2Bモデルをダウンロードしてください	Download the d1-2B model first	d1-2B 모델을 먼저 다운로드하세요
+d1-2Bの起動がタイムアウトしました	d1-2B startup timed out	d1-2B 시작 시간이 초과되었습니다
+d1-2Bを起動できませんでした	Could not start d1-2B	d1-2B를 시작하지 못했습니다
 ダウンロードが中断されました	Download interrupted	다운로드가 중단되었습니다
 推論エンジンを展開できませんでした	Could not extract the inference engine	추론 엔진의 압축을 풀지 못했습니다
 ダウンロードしたファイルを検証できませんでした	Could not verify the downloaded file	다운로드한 파일을 검증하지 못했습니다
 推論デバイス	Inference device	추론 장치
 GPU（Vulkan）	GPU (Vulkan)	GPU(Vulkan)
 選択した推論エンジンをダウンロードしてください	Download the selected inference engine first	선택한 추론 엔진을 먼저 다운로드하세요
-Vulkan 推論を開始できません。GPU ドライバーと空き VRAM を確認してください	Could not start Vulkan inference. Check the GPU driver and available VRAM.	Vulkan 추론을 시작할 수 없습니다. GPU 드라이버와 사용 가능한 VRAM을 확인하세요.
+Vulkan推論を開始できません。GPUドライバーと空きVRAMを確認してください	Could not start Vulkan inference. Check the GPU driver and available VRAM.	Vulkan 추론을 시작할 수 없습니다. GPU 드라이버와 사용 가능한 VRAM을 확인하세요.
 キャリブレーション	Calibration	보정
-逐次 p95 {0} ms · 選択時 p95 {1} ms · 実測 {2} req/s	Sequential p95 {0} ms · selected p95 {1} ms · measured {2} req/s	순차 p95 {0} ms · 선택 p95 {1} ms · 실측 {2} req/s
+逐次p95 {0} ms · 選択時p95 {1} ms · 実測{2} req/s	Sequential p95 {0} ms · selected p95 {1} ms · measured {2} req/s	순차 p95 {0} ms · 선택 p95 {1} ms · 실측 {2} req/s
 負荷を測定	Measure server load	부하 측정
-計測中（最大 60 秒）	Measuring (up to 60 seconds)	측정 중(최대 60초)
+計測中（最大60秒）	Measuring (up to 60 seconds)	측정 중(최대 60초)
 計測に失敗しました ({0})	Calibration failed ({0})	보정 실패 ({0})
 最大同時数	Max concurrent requests	최대 동시 요청
 最大送信レート	Max request rate	최대 요청 속도
 入力待ち時間	Input debounce	입력 대기 시간
 自動設定に戻す	Use measured limits	측정값으로 복원
-API キー	API key	API 키
-API キーを入力	Enter API key	API 키 입력
+APIキー	API key	API 키
+APIキーを入力	Enter API key	API 키 입력
 保存済み（変更する場合は入力）	Saved (enter to replace)	저장됨(변경 시 입력)
 保存済みのキーを削除	Remove saved key	저장된 키 삭제
-API キーを保護できませんでした ({0})	Could not protect the API key ({0})	API 키를 보호할 수 없습니다 ({0})
+APIキーを保護できませんでした ({0})	Could not protect the API key ({0})	API 키를 보호할 수 없습니다 ({0})
 翻訳	Translation	번역
 入力欄の上に翻訳を表示する	Show a translation above the input box	입력란 위에 번역 표시
-OpenAI 互換 API の URL	OpenAI-compatible API URL	OpenAI 호환 API URL
+OpenAI互換APIのURL	OpenAI-compatible API URL	OpenAI 호환 API URL
 翻訳先	Translate to	번역 언어
 入力が止まってから翻訳するまで	Wait after typing stops	입력이 멈춘 뒤 번역까지 대기
-API キー（任意）	API key (optional)	API 키(선택 사항)
+APIキー（任意）	API key (optional)	API 키(선택 사항)
 入力したテキストの全文が設定先へ送信されます。翻訳元の言語は自動で判定されます。	The full text you type is sent to this server. The source language is detected automatically.	입력한 텍스트 전체가 설정한 서버로 전송됩니다. 원본 언어는 자동으로 감지됩니다.
-翻訳先の API URL を入力してください	Enter the translation API URL	번역 API URL을 입력하세요
+翻訳先のAPI URLを入力してください	Enter the translation API URL	번역 API URL을 입력하세요
 翻訳を入力欄に反映	Use the translation as the message	번역을 입력란에 반영
 翻訳先を切り替え	Switch the translation language	번역 언어 전환
 翻訳中…	Translating…	번역 중…
@@ -163,49 +162,55 @@ API キー（任意）	API key (optional)	API 키(선택 사항)
 翻訳を開始できません	Could not start the translation	번역을 시작할 수 없습니다
 翻訳が空でした	The translation was empty	번역 결과가 비어 있습니다
 翻訳の入力待ち時間が範囲外です	The translation delay is out of range	번역 대기 시간이 범위를 벗어났습니다
-翻訳 API の HTTP または HTTPS URL を入力してください	Enter an HTTP or HTTPS URL for the translation API	번역 API의 HTTP 또는 HTTPS URL을 입력하세요
+翻訳APIのHTTPまたはHTTPS URLを入力してください	Enter an HTTP or HTTPS URL for the translation API	번역 API의 HTTP 또는 HTTPS URL을 입력하세요
 GPU（CUDA）	GPU (CUDA)	GPU(CUDA)
-CUDA 推論を開始できません。対応する NVIDIA GPU、ドライバー、空き VRAM を確認してください	Could not start CUDA inference. Check the NVIDIA GPU, driver, and available VRAM.	CUDA 추론을 시작할 수 없습니다. 지원되는 NVIDIA GPU, 드라이버, 사용 가능한 VRAM을 확인하세요.
-推論エンジンをダウンロード（約 {0} MB）	Download inference engine (about {0} MB)	추론 엔진 다운로드(약 {0} MB)
+CUDA推論を開始できません。対応するNVIDIA GPU、ドライバー、空きVRAMを確認してください	Could not start CUDA inference. Check the NVIDIA GPU, driver, and available VRAM.	CUDA 추론을 시작할 수 없습니다. 지원되는 NVIDIA GPU, 드라이버, 사용 가능한 VRAM을 확인하세요.
+推論エンジンをダウンロード（約{0} MB）	Download inference engine (about {0} MB)	추론 엔진 다운로드(약 {0} MB)
 日本語の誤変換データ（任意）	Japanese misconversion data (optional)	일본어 오변환 데이터(선택)
 データを集計しています	Counting the data	데이터를 집계하는 중
 誤変換データを取得済み	Misconversion data downloaded	오변환 데이터를 받음
 取得したデータを削除	Delete the downloaded data	받은 데이터 삭제
 直されやすい漢字の語を、京都大学の公開データから集計して使います	Uses words that are often corrected, counted from Kyoto University's public data	교토대학의 공개 데이터에서 자주 고쳐지는 한자어를 집계해 사용합니다
-ダウンロード（約 {0} MB）	Download (about {0} MB)	다운로드(약 {0} MB)
+ダウンロード（約{0} MB）	Download (about {0} MB)	다운로드(약 {0} MB)
 出典: 日本語Wikipedia入力誤りデータセット（京都大学）	Source: Japanese Wikipedia Typo Dataset (Kyoto University)	출처: 일본어 Wikipedia 입력 오류 데이터셋(교토대학)
 データのライセンス（CC BY-SA 3.0）	Data license (CC BY-SA 3.0)	데이터 라이선스(CC BY-SA 3.0)
 誤変換データを取得できませんでした ({0})	Could not get the misconversion data ({0})	오변환 데이터를 받을 수 없습니다 ({0})
 誤変換データを展開できませんでした	Could not unpack the misconversion data	오변환 데이터의 압축을 풀 수 없습니다
 誤変換データを集計できませんでした	Could not count the misconversion data	오변환 데이터를 집계할 수 없습니다
-ViME へようこそ	Welcome to ViME	ViME에 오신 것을 환영합니다
+ViMEへようこそ	Welcome to ViME	ViME에 오신 것을 환영합니다
 ダウンロードは完了を待たずに先へ進めます。進み具合は設定画面に表示されます	You can continue without waiting for downloads. Progress is shown in Settings.	다운로드가 끝나기를 기다리지 않고 계속할 수 있습니다. 진행 상황은 설정 화면에 표시됩니다.
 あとで設定する	Set up later	나중에 설정
 はじめに誤字修正を設定します。あとから設定画面でいつでも変えられます。	First, set up typo correction. You can change it any time in Settings.	먼저 오타 수정을 설정합니다. 나중에 설정 화면에서 언제든 바꿀 수 있습니다.
 おすすめ設定で始める	Start with the recommended setup	추천 설정으로 시작
-d1-2B（ローカル・CUDA）と日本語の誤変換データを取得して始めます（約 {0} GB）	Gets d1-2B (local, CUDA) and the Japanese misconversion data, then starts (about {0} GB)	d1-2B(로컬·CUDA)와 일본어 오변환 데이터를 받아 시작합니다(약 {0} GB)
+d1-2B（ローカル・CUDA）と日本語の誤変換データを取得して始めます（約{0} GB）	Gets d1-2B (local, CUDA) and the Japanese misconversion data, then starts (about {0} GB)	d1-2B(로컬·CUDA)와 일본어 오변환 데이터를 받아 시작합니다(약 {0} GB)
 または、自分で選ぶ	Or choose yourself	또는 직접 선택
 この内容で始める	Start with these choices	이 내용으로 시작
 誤字・誤変換の報告を許可する	Allow typo and misconversion reports	오타 및 오변환 보고 허용
-打ち直しが誤字や誤変換の修正と判定されると、修正前後の語、入力言語、アプリのバージョンが ViME の運営者に自動送信され、変換精度の分析と改善に使われます。送信する語に個人情報や機密情報が含まれる可能性があります。設定でいつでもオフにできます。	When a retyped word is identified as a typo or misconversion correction, the original and corrected words, input language, and app version are sent automatically to the ViME maintainers to analyze and improve conversion accuracy. These words may contain personal or confidential information. You can turn reporting off at any time in Settings.	다시 입력한 단어가 오타나 오변환의 수정으로 판정되면 수정 전후 단어, 입력 언어, 앱 버전이 ViME 운영자에게 자동으로 전송되어 변환 정확도를 분석하고 개선하는 데 사용됩니다. 전송되는 단어에 개인정보나 기밀 정보가 포함될 수 있습니다. 설정에서 언제든지 끌 수 있습니다.
+打ち直しが誤字や誤変換の修正と判定されると、修正前後の語、入力言語、アプリのバージョンがViMEの運営者に自動送信され、変換精度の分析と改善に使われます。送信する語に個人情報や機密情報が含まれる可能性があります。設定でいつでもオフにできます。	When a retyped word is identified as a typo or misconversion correction, the original and corrected words, input language, and app version are sent automatically to the ViME maintainers to analyze and improve conversion accuracy. These words may contain personal or confidential information. You can turn reporting off at any time in Settings.	다시 입력한 단어가 오타나 오변환의 수정으로 판정되면 수정 전후 단어, 입력 언어, 앱 버전이 ViME 운영자에게 자동으로 전송되어 변환 정확도를 분석하고 개선하는 데 사용됩니다. 전송되는 단어에 개인정보나 기밀 정보가 포함될 수 있습니다. 설정에서 언제든지 끌 수 있습니다.
 このビルドには報告先が設定されていません	This build has no reporting endpoint configured.	이 빌드에는 보고 대상이 설정되어 있지 않습니다.
 アップデート	Update	업데이트
 アップデートを確認	Check for updates	업데이트 확인
 アップデートを確認中…	Checking for updates…	업데이트 확인 중…
-v{0} をダウンロード中…	Downloading v{0}…	v{0} 다운로드 중…
+v{0}をダウンロード中…	Downloading v{0}…	v{0} 다운로드 중…
 最新バージョンです	You're up to date.	최신 버전입니다.
 公開済みの安定版はありません	No stable release is available.	공개된 안정 버전이 없습니다.
-終了時に v{0} に更新します	ViME will update to v{0} when you quit.	종료하면 v{0}(으)로 업데이트합니다.
+終了時にv{0}に更新します	ViME will update to v{0} when you quit.	종료하면 v{0}(으)로 업데이트합니다.
 再起動して更新	Restart to update	다시 시작하여 업데이트
 アップデートを準備できませんでした ({0})	Could not prepare the update ({0})	업데이트를 준비하지 못했습니다 ({0})
 アップデートを適用できませんでした ({0})	Could not apply the update ({0})	업데이트를 적용하지 못했습니다 ({0})
 アップデートを適用できませんでした	Could not apply the update	업데이트를 적용하지 못했습니다
 更新ファイルを展開できませんでした	Could not extract the update files	업데이트 파일의 압축을 풀지 못했습니다
-Windows x64 用の更新ファイルが見つかりません	The Windows x64 update files are missing	Windows x64 업데이트 파일을 찾을 수 없습니다
+Windows x64用の更新ファイルが見つかりません	The Windows x64 update files are missing	Windows x64 업데이트 파일을 찾을 수 없습니다
 ウィンドウを開く	Open window	창 열기
-ViME を終了	Exit ViME	ViME 종료
+ViMEを終了	Exit ViME	ViME 종료
 学習・予測変換	Learning and predictions	학습 및 예측 변환
 選んだ語を学習して、変換候補と予測に使う	Learn the words you choose and use them for candidates and predictions	선택한 단어를 학습하여 변환 후보와 예측에 사용
-学習した語は、この PC にだけ保存されます	Learned words are stored only on this PC	학습한 단어는 이 PC에만 저장됩니다
-学習した語をすべて削除（{0} 件）	Delete all learned words ({0})	학습한 단어 모두 삭제({0}개)
+学習した語は、このPCにだけ保存されます	Learned words are stored only on this PC	학습한 단어는 이 PC에만 저장됩니다
+学習した語をすべて削除（{0}件）	Delete all learned words ({0})	학습한 단어 모두 삭제({0}개)
 学習した語を削除できませんでした ({0})	Could not delete the learned words ({0})	학습한 단어를 삭제할 수 없습니다 ({0})
+SteamVRの終了を待っています	Waiting for SteamVR to close	SteamVR 종료를 기다리는 중
+SteamVRの起動を待っています。起動すると自動で再接続します	Waiting for SteamVR. ViME reconnects when it starts.	SteamVR 실행을 기다리는 중입니다. 실행되면 자동으로 다시 연결합니다
+SteamVRに再接続しています	Reconnecting to SteamVR	SteamVR에 다시 연결하는 중
+自動再接続を停止	Stop reconnecting	자동 재연결 중지
+接続と表示	Connection	연결 및 표시
+ViME {0}の新機能	What's new in ViME {0}	ViME {0}의 새 기능

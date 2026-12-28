@@ -1,9 +1,12 @@
 use eframe::egui::{
-    self, Color32, CornerRadius, Shadow, Stroke, Visuals,
+    self, Color32, CornerRadius, Shadow, Stroke, ThemePreference, Visuals,
     style::{ScrollStyle, Selection, WidgetVisuals},
     vec2,
 };
-use vime::settings::KeyboardTheme;
+use vime::{
+    settings::KeyboardTheme,
+    theme::{self, Tokens},
+};
 
 /// The flat colors shared by the keyboard, the SteamVR dashboard and the
 /// desktop window. The theme chosen in Settings picks one of the two palettes.
@@ -34,6 +37,7 @@ pub(crate) struct Palette {
     pub correction: Color32,
     pub correction_border: Color32,
     pub correction_ink: Color32,
+    pub success: Color32,
     pub error: Color32,
     pub warning: Color32,
     pub warning_ink: Color32,
@@ -43,67 +47,42 @@ const fn rgb(hex: u32) -> Color32 {
     Color32::from_rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-const LIGHT: Palette = Palette {
-    dark: false,
-    panel: rgb(0xf6f8fa),
-    card: Color32::WHITE,
-    input: Color32::WHITE,
-    track: rgb(0xe6eaf0),
-    key: Color32::WHITE,
-    border: rgb(0xd3dae3),
-    input_border: rgb(0xc5cfdb),
-    ink: rgb(0x17202b),
-    secondary: rgb(0x5d6a79),
-    accent: rgb(0x1f6fe5),
-    on_accent: Color32::WHITE,
-    selected: rgb(0xe2edfd),
-    selected_border: rgb(0x8cb8ff),
-    selected_ink: rgb(0x104eae),
-    clause: rgb(0xd1e1fa),
-    hover: rgb(0xedf3f9),
-    pressed: rgb(0xdce4ee),
-    hover_border: rgb(0x9eb3ca),
-    disabled: rgb(0xf0f2f5),
-    disabled_border: rgb(0xe0e5eb),
-    disabled_ink: rgb(0x8793a2),
-    correction: rgb(0xe2f4e8),
-    correction_border: rgb(0x74c995),
-    correction_ink: rgb(0x146939),
-    error: rgb(0xae242c),
-    warning: rgb(0xfff3d6),
-    warning_ink: rgb(0x7a4b00),
-};
+const fn palette(tokens: &Tokens) -> Palette {
+    Palette {
+        dark: tokens.dark,
+        panel: rgb(tokens.canvas),
+        card: rgb(tokens.surface),
+        input: rgb(tokens.input),
+        track: rgb(tokens.track),
+        key: rgb(tokens.key),
+        border: rgb(tokens.border),
+        input_border: rgb(tokens.control_border),
+        ink: rgb(tokens.ink),
+        secondary: rgb(tokens.secondary),
+        accent: rgb(tokens.accent),
+        on_accent: rgb(tokens.on_accent),
+        selected: rgb(tokens.selected),
+        selected_border: rgb(tokens.selected_border),
+        selected_ink: rgb(tokens.selected_ink),
+        clause: rgb(tokens.clause),
+        hover: rgb(tokens.hover),
+        pressed: rgb(tokens.pressed),
+        hover_border: rgb(tokens.hover_border),
+        disabled: rgb(tokens.disabled),
+        disabled_border: rgb(tokens.disabled_border),
+        disabled_ink: rgb(tokens.disabled_ink),
+        correction: rgb(tokens.correction),
+        correction_border: rgb(tokens.correction_border),
+        correction_ink: rgb(tokens.correction_ink),
+        success: rgb(tokens.success),
+        error: rgb(tokens.error),
+        warning: rgb(tokens.warning),
+        warning_ink: rgb(tokens.warning_ink),
+    }
+}
 
-const DARK: Palette = Palette {
-    dark: true,
-    panel: rgb(0x161b22),
-    card: rgb(0x161b22),
-    input: rgb(0x11151a),
-    track: rgb(0x11151a),
-    key: rgb(0x222934),
-    border: rgb(0x2f3744),
-    input_border: rgb(0x2f3744),
-    ink: rgb(0xeef2f7),
-    secondary: rgb(0x98a5b4),
-    accent: rgb(0x8cc8ff),
-    on_accent: rgb(0x10283c),
-    selected: rgb(0x1b3450),
-    selected_border: rgb(0x396d9f),
-    selected_ink: rgb(0xe4f0ff),
-    clause: rgb(0x203e60),
-    hover: rgb(0x2b3340),
-    pressed: rgb(0x37414e),
-    hover_border: rgb(0x566c84),
-    disabled: rgb(0x1a1f26),
-    disabled_border: rgb(0x282f39),
-    disabled_ink: rgb(0x697686),
-    correction: rgb(0x14341f),
-    correction_border: rgb(0x2d9258),
-    correction_ink: rgb(0xa4eac1),
-    error: rgb(0xffb1a8),
-    warning: rgb(0x3d2d19),
-    warning_ink: rgb(0xffdea0),
-};
+const LIGHT: Palette = palette(&theme::LIGHT);
+const DARK: Palette = palette(&theme::DARK);
 
 impl Palette {
     pub fn for_theme(theme: KeyboardTheme) -> &'static Self {
@@ -113,25 +92,25 @@ impl Palette {
         }
     }
 
-    /// Makes this palette the look of every widget drawn in `context`, and what
-    /// [`Palette::of`] returns for it.
-    pub fn install(&'static self, context: &egui::Context) {
-        context.set_visuals(self.visuals());
-        context.global_style_mut(|style| {
-            style.spacing.item_spacing = vec2(10., 8.);
-            style.spacing.button_padding = vec2(14., 5.);
-            style.spacing.interact_size = vec2(40., 30.);
-            style.spacing.combo_width = 0.;
-            style.spacing.scroll = ScrollStyle::floating();
+    pub fn install(&self, context: &egui::Context) {
+        install_styles(context);
+        context.set_theme(if self.dark {
+            egui::Theme::Dark
+        } else {
+            egui::Theme::Light
         });
-        context.data_mut(|data| data.insert_temp(palette_id(), self));
     }
 
-    /// The palette installed in `context`; dark until one is installed.
+    pub fn install_system(context: &egui::Context) {
+        install_styles(context);
+        context.set_theme(ThemePreference::System);
+    }
+
     pub fn of(context: &egui::Context) -> &'static Self {
-        context
-            .data(|data| data.get_temp::<&'static Self>(palette_id()))
-            .unwrap_or(&DARK)
+        match context.theme() {
+            egui::Theme::Light => &LIGHT,
+            egui::Theme::Dark => &DARK,
+        }
     }
 
     fn visuals(&self) -> Visuals {
@@ -159,8 +138,9 @@ impl Palette {
         };
         visuals.interact_cursor = Some(egui::CursorIcon::PointingHand);
         visuals.striped = false;
-        visuals.window_corner_radius = CornerRadius::same(12);
-        visuals.menu_corner_radius = CornerRadius::same(10);
+        visuals.disabled_alpha = 0.7;
+        visuals.window_corner_radius = CornerRadius::same(8);
+        visuals.menu_corner_radius = CornerRadius::same(6);
         let shadow = Shadow {
             offset: [0, 6],
             blur: 18,
@@ -171,7 +151,7 @@ impl Palette {
         visuals.window_shadow = shadow;
 
         let ink = Stroke::new(1., self.ink);
-        let radius = CornerRadius::same(8);
+        let radius = CornerRadius::same(6);
         let widget = |fill: Color32, rail: Color32, border: Color32| WidgetVisuals {
             weak_bg_fill: fill,
             bg_fill: rail,
@@ -190,6 +170,14 @@ impl Palette {
     }
 }
 
-fn palette_id() -> egui::Id {
-    egui::Id::unique("vime-palette")
+fn install_styles(context: &egui::Context) {
+    context.set_visuals_of(egui::Theme::Light, LIGHT.visuals());
+    context.set_visuals_of(egui::Theme::Dark, DARK.visuals());
+    context.all_styles_mut(|style| {
+        style.spacing.item_spacing = vec2(8., 8.);
+        style.spacing.button_padding = vec2(12., 6.);
+        style.spacing.interact_size = vec2(40., 32.);
+        style.spacing.combo_width = 0.;
+        style.spacing.scroll = ScrollStyle::floating();
+    });
 }

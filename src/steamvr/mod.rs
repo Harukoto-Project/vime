@@ -2,6 +2,8 @@ mod abi;
 mod actions;
 mod controllers;
 mod geometry;
+pub mod lifecycle;
+mod process;
 
 use crate::{
     brand,
@@ -11,6 +13,7 @@ use abi::{Applications, Input, Matrix, Overlay, Pose, System, Texture};
 use controllers::{Actions, KeyPresses, VrWorker};
 use eframe::egui::{Pos2, Rect, Vec2};
 use libloading::Library;
+pub use process::server_running;
 use std::{
     ffi::{CStr, CString, c_void},
     path::Path,
@@ -39,7 +42,7 @@ pub struct Frame {
     pub dashboard_visible: bool,
     pub dashboard_active: bool,
     pub dashboard_events: Vec<DashboardEvent>,
-    pub quit: bool,
+    pub lost: Option<lifecycle::Loss>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -102,8 +105,8 @@ impl Runtime {
     fn connect() -> Result<Self> {
         let guard = RUNTIME_LOCK
             .try_lock()
-            .map_err(|_| tr("このプロセスは既に SteamVR に接続しています"))?;
-        let path = actions::runtime_dll().ok_or(tr("SteamVR が見つかりません"))?;
+            .map_err(|_| tr("このプロセスは既にSteamVRに接続しています"))?;
+        let path = actions::runtime_dll().ok_or(tr("SteamVRが見つかりません"))?;
         // Only use the SteamVR installation DLL, never the process search path.
         let library = unsafe { Library::new(path) }.map_err(|error| error.to_string())?;
         let mut error = 0;
@@ -118,9 +121,12 @@ impl Runtime {
                 .get::<abi::GenericInterface>(b"VR_GetGenericInterface")
                 .map_err(|e| e.to_string())?;
             init(&mut error, abi::APPLICATION_OVERLAY);
+            if error != 0 {
+                shutdown();
+            }
             (shutdown, interface)
         };
-        checked(error, tr("SteamVR への接続"))?;
+        checked(error, tr("SteamVRへの接続"))?;
         Ok(Self {
             _library: library,
             shutdown,
@@ -135,7 +141,7 @@ impl Runtime {
         checked(error, &version.to_string_lossy())?;
         if table.is_null() {
             Err(tr_args(
-                "{0} を取得できません",
+                "{0}を取得できません",
                 &[&version.to_string_lossy()],
             ))
         } else {
@@ -185,7 +191,7 @@ impl SteamVr {
         let path_string = |path: &Path| {
             CString::new(
                 path.to_str()
-                    .ok_or(tr("SteamVR のパスをUTF-8に変換できません"))?,
+                    .ok_or(tr("SteamVRのパスをUTF-8に変換できません"))?,
             )
             .map_err(|error| error.to_string())
         };
@@ -199,11 +205,11 @@ impl SteamVr {
         // SteamVR needs the manifest on the next startup to launch ViME.
         checked(
             applications.add_manifest(app_path.as_ptr(), false),
-            tr("ViME を SteamVR に登録"),
+            tr("ViMEをSteamVRに登録"),
         )?;
         checked(
             applications.identify(std::process::id(), actions::APP_KEY.as_ptr()),
-            tr("SteamVR アプリを関連付け"),
+            tr("SteamVRアプリを関連付け"),
         )?;
         checked(
             input.set_manifest(actions_path.as_ptr()),
@@ -213,7 +219,7 @@ impl SteamVr {
             let mut handle = 0;
             checked(
                 input.set_handle(path.as_ptr(), &mut handle),
-                tr("SteamVR アクションセットを取得"),
+                tr("SteamVRアクションセットを取得"),
             )?;
             Ok::<_, String>(handle)
         };
@@ -221,7 +227,7 @@ impl SteamVr {
             let mut handle = 0;
             checked(
                 input.action_handle(path.as_ptr(), &mut handle),
-                tr("SteamVR アクションを取得"),
+                tr("SteamVRアクションを取得"),
             )?;
             Ok::<_, String>(handle)
         };
@@ -229,7 +235,7 @@ impl SteamVr {
             let mut handle = 0;
             checked(
                 input.source_handle(path.as_ptr(), &mut handle),
-                tr("SteamVR コントローラーを取得"),
+                tr("SteamVRコントローラーを取得"),
             )?;
             Ok::<_, String>(handle)
         };
@@ -306,7 +312,7 @@ impl SteamVr {
                 &mut self.dashboard,
                 &mut thumbnail,
             ),
-            tr("SteamVR ダッシュボードに ViME を追加"),
+            tr("SteamVRダッシュボードにViMEを追加"),
         )?;
         self.configure_texture(self.dashboard)?;
         checked(
@@ -335,14 +341,14 @@ impl SteamVr {
     fn configure_texture(&self, handle: u64) -> Result<()> {
         checked(
             self.overlay.flag(handle, abi::PREMULTIPLIED_ALPHA, true),
-            tr("VR テクスチャの透過を設定"),
+            tr("VRテクスチャの透過を設定"),
         )
     }
 
     pub fn open_bindings(&self, desktop: bool) -> Result<()> {
         checked(
             self.worker.as_ref().unwrap().state().open_bindings(desktop),
-            tr("SteamVR バインド画面を開く"),
+            tr("SteamVRバインド画面を開く"),
         )
     }
 
@@ -436,7 +442,7 @@ impl SteamVr {
 
     pub fn poll(&mut self) -> Frame {
         let frame = self.worker.as_ref().unwrap().state().take_frame();
-        if frame.quit {
+        if frame.lost == Some(lifecycle::Loss::Quit) {
             drop(self.worker.take());
             self.system.acknowledge_quit();
             self.quitting = true;

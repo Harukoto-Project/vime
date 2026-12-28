@@ -1,4 +1,6 @@
-use crate::i18n::{tr, tr_args};
+use crate::i18n::tr;
+#[cfg(windows)]
+use crate::i18n::tr_args;
 use std::{
     io,
     net::{Ipv4Addr, SocketAddrV4, UdpSocket},
@@ -17,7 +19,7 @@ pub fn chat_packet(text: &str, notify: bool) -> io::Result<Vec<u8>> {
     if text.encode_utf16().count() > CHAT_LIMIT || text.lines().count() > 9 {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
-            tr("VRChat の上限は144文字・9行です"),
+            tr("VRChatの上限は144文字・9行です"),
         ));
     }
     let mut packet = Vec::new();
@@ -91,7 +93,7 @@ pub fn send_scene_input(scene_pid: u32, text: &str) -> io::Result<()> {
     let sent = unsafe { SendInput(keys.len() as u32, keys.as_ptr(), size_of::<INPUT>() as i32) };
     if sent != keys.len() as u32 {
         return Err(io::Error::other(tr_args(
-            "Windows が入力イベントを受け取れませんでした ({0}/{1})",
+            "Windowsが入力イベントを受け取れませんでした ({0}/{1})",
             &[&sent.to_string(), &keys.len().to_string()],
         )));
     }

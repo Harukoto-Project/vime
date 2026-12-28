@@ -170,7 +170,7 @@ impl LocalD1 {
                 let hint = if model_available(&self.directory) {
                     tr("選択した推論エンジンをダウンロードしてください")
                 } else {
-                    tr("先に d1-2B モデルをダウンロードしてください")
+                    tr("先にd1-2Bモデルをダウンロードしてください")
                 };
                 io::Error::new(io::ErrorKind::NotFound, hint)
             })
@@ -323,7 +323,7 @@ impl Engine {
             if remaining.is_zero() {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    tr("d1-2B の起動がタイムアウトしました"),
+                    tr("d1-2Bの起動がタイムアウトしました"),
                 ));
             }
             match ports.recv_timeout(remaining.min(Duration::from_millis(100))) {
@@ -368,12 +368,12 @@ fn offloaded_layers(line: &str) -> Option<u32> {
 
 fn engine_unavailable(device: D1Device) -> io::Error {
     io::Error::other(match device {
-        D1Device::Cpu => tr("d1-2B を起動できませんでした"),
+        D1Device::Cpu => tr("d1-2Bを起動できませんでした"),
         D1Device::Vulkan => {
-            tr("Vulkan 推論を開始できません。GPU ドライバーと空き VRAM を確認してください")
+            tr("Vulkan推論を開始できません。GPUドライバーと空きVRAMを確認してください")
         }
         D1Device::Cuda => tr(
-            "CUDA 推論を開始できません。対応する NVIDIA GPU、ドライバー、空き VRAM を確認してください",
+            "CUDA推論を開始できません。対応するNVIDIA GPU、ドライバー、空きVRAMを確認してください",
         ),
     })
 }

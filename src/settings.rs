@@ -21,7 +21,7 @@ impl Destination {
     pub fn label(self) -> &'static str {
         match self {
             Self::Osc => "VRChat OSC",
-            Self::SteamVrInput => tr("SteamVR アプリ入力"),
+            Self::SteamVrInput => tr("SteamVRアプリ入力"),
         }
     }
 }
@@ -46,7 +46,7 @@ impl TypoProvider {
             Self::D1Local => tr("d1-2B（ローカル）"),
             Self::D1 => tr("d1-2B（API）"),
             Self::Jev => "TypeSafe Jev",
-            Self::Custom => tr("System One 互換"),
+            Self::Custom => tr("System One互換"),
         }
     }
 }
@@ -313,6 +313,8 @@ pub struct Settings {
     pub translation: TranslationSettings,
     /// Whether the words the user chooses are learned for later candidates.
     pub learn_words: bool,
+    #[serde(default)]
+    pub last_seen_release_notes_version: Option<String>,
 }
 
 impl Default for Settings {
@@ -331,6 +333,7 @@ impl Default for Settings {
             report_typos: true,
             translation: TranslationSettings::default(),
             learn_words: true,
+            last_seen_release_notes_version: None,
         }
     }
 }
@@ -340,7 +343,7 @@ impl Settings {
         env::var_os("LOCALAPPDATA")
             .map(|path| PathBuf::from(path).join("ViME"))
             .ok_or_else(|| {
-                io::Error::new(io::ErrorKind::NotFound, tr("LOCALAPPDATA が見つかりません"))
+                io::Error::new(io::ErrorKind::NotFound, tr("LOCALAPPDATAが見つかりません"))
             })
     }
 
@@ -373,7 +376,7 @@ impl Settings {
         if self.osc_port == 0 || !(0.65..=1.65).contains(&self.overlay_width) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                tr("OSC ポートまたはキーボード幅が範囲外です"),
+                tr("OSCポートまたはキーボード幅が範囲外です"),
             ));
         }
         #[cfg(all(windows, target_arch = "x86_64"))]
@@ -385,7 +388,7 @@ impl Settings {
         {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                tr("System One の HTTP または HTTPS URL を入力してください"),
+                tr("System OneのHTTPまたはHTTPS URLを入力してください"),
             ));
         }
         let translation = &self.translation;
@@ -399,7 +402,7 @@ impl Settings {
         if translation.enabled && !crate::system_one::valid_url(&translation.endpoint()) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                tr("翻訳 API の HTTP または HTTPS URL を入力してください"),
+                tr("翻訳APIのHTTPまたはHTTPS URLを入力してください"),
             ));
         }
         Ok(())

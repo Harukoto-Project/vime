@@ -26,11 +26,15 @@ use vime::{
     misconversions,
     osc_query::Discovery,
     output,
+    release_notes::{self, CURRENT_VERSION},
     settings::{
         D1Device, Destination, KeyboardTheme, MAX_TRANSLATION_DELAY_MS, MIN_TRANSLATION_DELAY_MS,
         Settings, TranslationTarget, TypoProvider, TypoSettings,
     },
-    steamvr::{KeyFeedback, SteamVr, Surface},
+    steamvr::{
+        self, KeyFeedback, SteamVr, Surface,
+        lifecycle::{Phase, Reconnect},
+    },
     update::{self, Update},
 };
 
@@ -40,6 +44,8 @@ const HIDDEN_PAINT_RETRY: Duration = Duration::from_millis(50);
 const AUTO_LAUNCH_CHECK_INTERVAL: Duration = Duration::from_secs(1);
 const OSC_TYPING_TIMEOUT: Duration = Duration::from_secs(3);
 const OSC_TYPING_REFRESH: Duration = Duration::from_secs(2);
+const REOPEN_TIMEOUT: Duration = Duration::from_secs(60);
+const REOPEN_INTERVAL: Duration = Duration::from_secs(1);
 
 struct OscTyping {
     port: u16,
@@ -70,7 +76,15 @@ enum Welcome {
 enum Page {
     #[default]
     Keyboard,
-    Settings,
+    Connection,
+    Translation,
+    Typo,
+    Update,
+}
+
+struct Reopen {
+    deadline: Instant,
+    next: Instant,
 }
 
 pub fn run(launch_from_steamvr: bool) -> eframe::Result {
@@ -107,6 +121,9 @@ struct App {
     surfaces: Result<Surfaces, String>,
     vr: Option<SteamVr>,
     auto_connect: bool,
+    reconnect: Reconnect,
+    reopen: Option<Reopen>,
+    release_notes_open: bool,
     steamvr_auto_launch: Option<(bool, Instant)>,
     page: Page,
     /// Shown until the first settings are saved.
@@ -190,16 +207,23 @@ impl App {
     ) -> std::io::Result<Self> {
         i18n::set_language(Lang::system());
         let directory = Settings::directory()?;
-        let (settings, mut settings_message) = match Settings::load(&directory) {
-            Ok(settings) => (settings, String::new()),
+        let settings_existed = Settings::saved(&directory);
+        let (settings, release_notes_open, mut settings_message) = match Settings::load(&directory)
+        {
+            Ok(mut settings) => {
+                let open =
+                    release_notes::on_launch(&mut settings, settings_existed, CURRENT_VERSION);
+                (settings, open, String::new())
+            }
             Err(error) => (
                 Settings::default(),
+                false,
                 tr_args("設定を読み込めませんでした ({0})", &[&error.to_string()]),
             ),
         };
         i18n::set_language(settings.language);
         let tray = Tray::new(creation, launch_from_steamvr);
-        let welcome = !Settings::saved(&directory);
+        let welcome = !settings_existed;
         let mut draft = settings.clone();
         if welcome {
             draft.typo = TypoSettings::recommended();
@@ -207,12 +231,12 @@ impl App {
 
         let fonts = windows_fonts();
         creation.egui_ctx.set_fonts(fonts.clone());
+        Palette::install_system(&creation.egui_ctx);
         let palette = Palette::for_theme(settings.keyboard_theme);
-        palette.install(&creation.egui_ctx);
         let surfaces = creation
             .gl
             .clone()
-            .ok_or_else(|| tr("OpenGL を初期化できません").to_owned())
+            .ok_or_else(|| tr("OpenGLを初期化できません").to_owned())
             .and_then(|gl| Surfaces::new(gl, fonts, palette));
         let hotkeys = match Hotkeys::new(creation.egui_ctx.clone()) {
             Ok(mut hotkeys) => {
@@ -224,7 +248,7 @@ impl App {
             }
             Err(error) => {
                 settings_message =
-                    tr_args("Windows ショートカットを初期化できません ({0})", &[&error]);
+                    tr_args("Windowsショートカットを初期化できません ({0})", &[&error]);
                 None
             }
         };
@@ -248,6 +272,9 @@ impl App {
             surfaces,
             vr: None,
             auto_connect: true,
+            reconnect: Reconnect::default(),
+            reopen: None,
+            release_notes_open,
             steamvr_auto_launch: None,
             page: Page::default(),
             welcome,
@@ -286,25 +313,19 @@ impl App {
         let mut proposed = self.draft.clone();
         if self.key_before_url(&proposed.typo).is_some() {
             let scope = editable_api_key_scope(&proposed.typo).ok_or_else(|| {
-                tr("System One の HTTP または HTTPS URL を入力してください").to_owned()
+                tr("System OneのHTTPまたはHTTPS URLを入力してください").to_owned()
             })?;
             if !self.api_key_edits.contains_key(&scope) {
                 self.apply_api_key_edit(&mut proposed.typo, &scope)
                     .map_err(|error| {
-                        tr_args(
-                            "API キーを保護できませんでした ({0})",
-                            &[&error.to_string()],
-                        )
+                        tr_args("APIキーを保護できませんでした ({0})", &[&error.to_string()])
                     })?;
             }
         }
         for scope in self.api_key_edits.keys() {
             self.apply_api_key_edit(&mut proposed.typo, scope)
                 .map_err(|error| {
-                    tr_args(
-                        "API キーを保護できませんでした ({0})",
-                        &[&error.to_string()],
-                    )
+                    tr_args("APIキーを保護できませんでした ({0})", &[&error.to_string()])
                 })?;
         }
         proposed.translation.url = proposed.translation.url.trim().to_owned();
@@ -313,7 +334,7 @@ impl App {
             let scope = proposed
                 .translation
                 .api_key_scope()
-                .ok_or_else(|| tr("翻訳先の API URL を入力してください").to_owned())?;
+                .ok_or_else(|| tr("翻訳先のAPI URLを入力してください").to_owned())?;
             let result = match edit {
                 Some(key) => vime::credentials::protect(key.trim(), &scope).map(|protected| {
                     proposed
@@ -327,16 +348,13 @@ impl App {
                 }
             };
             result.map_err(|error| {
-                tr_args(
-                    "API キーを保護できませんでした ({0})",
-                    &[&error.to_string()],
-                )
+                tr_args("APIキーを保護できませんでした ({0})", &[&error.to_string()])
             })?;
         }
         let prepared = match self.hotkeys.as_ref() {
             Some(hotkeys) => Some(hotkeys.prepare(&self.draft.hotkey)?),
             None if self.settings.hotkey != self.draft.hotkey => {
-                return Err(tr("Windows ショートカットを設定できません").into());
+                return Err(tr("Windowsショートカットを設定できません").into());
             }
             None => None,
         };
@@ -383,12 +401,9 @@ impl App {
         Ok(())
     }
 
-    /// Recolors the desktop window and the VR dashboard to the saved theme.
     fn apply_theme(&mut self, context: &egui::Context) {
-        let palette = Palette::for_theme(self.settings.keyboard_theme);
-        palette.install(context);
         if let Ok(surfaces) = &self.surfaces {
-            palette.install(surfaces.dashboard.context());
+            Palette::for_theme(self.settings.keyboard_theme).install(surfaces.dashboard.context());
         }
         context.request_repaint();
     }
@@ -411,14 +426,47 @@ impl App {
                 self.steamvr_message.clear();
                 self.dashboard.reset();
                 self.vr = Some(vr);
+                if self.reconnect.connected() {
+                    let now = Instant::now();
+                    self.reopen = Some(Reopen {
+                        deadline: now + REOPEN_TIMEOUT,
+                        next: now,
+                    });
+                }
             }
-            Err(error) => self.steamvr_message = error,
+            Err(error) => {
+                self.steamvr_message = error;
+                self.reconnect.failed(Instant::now());
+            }
         }
+    }
+
+    fn poll_reconnect(&mut self, context: &egui::Context) {
+        let now = Instant::now();
+        if self.vr.is_none() && self.reconnect.poll(now, steamvr::server_running) {
+            self.connect(context);
+        }
+        if let Some(wait) = self.reconnect.wait(now) {
+            context.request_repaint_after(wait);
+        }
+        let Some(reopen) = &mut self.reopen else {
+            return;
+        };
+        if now >= reopen.deadline || self.vr.as_ref().is_none_or(SteamVr::visible) {
+            self.reopen = None;
+            return;
+        }
+        if now >= reopen.next {
+            reopen.next = now + REOPEN_INTERVAL;
+            self.toggle();
+            self.steamvr_message.clear();
+        }
+        context.request_repaint_after(REOPEN_INTERVAL);
     }
 
     fn toggle(&mut self) {
         let Some(vr) = &mut self.vr else {
-            self.steamvr_message = tr("先に SteamVR に接続してください").into();
+            self.steamvr_message = tr("先にSteamVRに接続してください").into();
             return;
         };
         let new_visibility = !vr.visible();
@@ -445,6 +493,7 @@ impl App {
     fn disconnect(&mut self) {
         self.set_osc_typing(None);
         self.vr = None;
+        self.reopen = None;
         self.steamvr_auto_launch = None;
         self.world_keys = None;
         self.pending_world_keys = None;
@@ -829,10 +878,9 @@ impl App {
     }
 
     fn page(&mut self, ui: &mut Ui) {
-        ui.style_mut().spacing.interact_size.y = 30.;
-        let width = ui.available_width();
+        ui.style_mut().spacing.interact_size.y = 32.;
         ui.horizontal(|ui| {
-            brand::wordmark(ui, 26.);
+            brand::wordmark(ui, 24.);
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 egui::ComboBox::from_id_salt("desktop_language")
                     .selected_text(self.draft.language.name())
@@ -846,29 +894,41 @@ impl App {
             });
         });
         ui.label(
-            RichText::new(tr("SteamVR向け IMEキーボード"))
-                .size(15.)
+            RichText::new(tr("SteamVR向けIMEキーボード"))
+                .size(13.)
                 .weak(),
         );
+        ui.add_space(16.);
         if self.welcome {
             self.welcome_panel(ui);
             return;
         }
-        ui.add_space(17.);
         self.steamvr_panel(ui);
-        ui.add_space(14.);
+        ui.add_space(20.);
         ui.horizontal_wrapped(|ui| {
-            dashboard::choice(ui, &mut self.page, Page::Keyboard, tr("キーボード"));
-            dashboard::choice(ui, &mut self.page, Page::Settings, tr("設定"));
+            for (page, label) in [
+                (Page::Keyboard, tr("キーボード")),
+                (Page::Connection, tr("接続と表示")),
+                (Page::Translation, tr("翻訳")),
+                (Page::Typo, tr("誤字修正")),
+                (Page::Update, tr("アップデート")),
+            ] {
+                dashboard::choice(ui, &mut self.page, page, label);
+            }
         });
-        ui.add_space(14.);
-        if self.page == Page::Settings {
-            let before = self.draft.clone();
-            self.settings_panel(ui);
-            self.dashboard.redraw |= self.draft != before;
+        ui.add_space(12.);
+        if self.page == Page::Keyboard {
+            self.keyboard_page(ui);
             return;
         }
-        let title = RichText::new(tr("キーボードプレビュー")).size(18.).strong();
+        let before = self.draft.clone();
+        self.settings_page(ui);
+        self.dashboard.redraw |= self.draft != before;
+    }
+
+    fn keyboard_page(&mut self, ui: &mut Ui) {
+        let width = ui.available_width();
+        let title = RichText::new(tr("キーボードプレビュー")).size(15.).strong();
         let destination = RichText::new(self.settings.destination.label())
             .size(13.)
             .weak();
@@ -883,7 +943,7 @@ impl App {
             ui.label(title);
             ui.label(destination);
         }
-        ui.add_space(5.);
+        ui.add_space(8.);
         let interaction = keyboard::show(
             ui,
             &self.keyboard,
@@ -898,7 +958,8 @@ impl App {
         if let Some(wait) = self.repeaters[DESKTOP].wait(Instant::now()) {
             ui.ctx().request_repaint_after(wait);
         }
-        let hint = tr("VR では右スティック押し込みで開閉し、左右のトリガーでキーを選びます。");
+        ui.add_space(8.);
+        let hint = tr("VRでは右スティック押し込みで開閉し、左右のトリガーでキーを選びます。");
         ui.label(RichText::new(hint).weak());
     }
 
@@ -925,10 +986,8 @@ impl App {
     }
 
     fn welcome_panel(&mut self, ui: &mut Ui) {
-        ui.add_space(17.);
-        panel(ui).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.label(RichText::new(tr("ViME へようこそ")).size(22.).strong());
+        card(ui, |ui| {
+            ui.label(RichText::new(tr("ViMEへようこそ")).size(22.).strong());
             ui.add_space(5.);
             ui.label(tr(
                 "はじめに誤字修正を設定します。あとから設定画面でいつでも変えられます。",
@@ -951,7 +1010,7 @@ impl App {
             }
             ui.label(
                 RichText::new(tr_args(
-                    "d1-2B（ローカル・CUDA）と日本語の誤変換データを取得して始めます（約 {0} GB）",
+                    "d1-2B（ローカル・CUDA）と日本語の誤変換データを取得して始めます（約{0} GB）",
                     &[&format!("{:.1}", bytes as f64 / 1_000_000_000.)],
                 ))
                 .small()
@@ -979,7 +1038,7 @@ impl App {
                         .color(ui.visuals().error_fg_color),
                 );
                 // Another app may hold the shortcut, and Settings is out of reach here.
-                ui.label(tr("Windows 開閉ショートカット"));
+                ui.label(tr("Windows開閉ショートカット"));
                 ui.add(
                     widgets::text_input(&mut self.draft.hotkey)
                         .hint_text("Ctrl+Shift+F8")
@@ -1028,8 +1087,7 @@ impl App {
         self.dashboard.redraw = true;
     }
     fn steamvr_panel(&mut self, ui: &mut Ui) {
-        panel(ui).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
+        card(ui, |ui| {
             if ui.available_width() >= WIDE_LAYOUT {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| self.steamvr_status(ui));
@@ -1039,7 +1097,7 @@ impl App {
                 });
             } else {
                 self.steamvr_status(ui);
-                ui.add_space(5.);
+                ui.add_space(8.);
                 self.steamvr_actions(ui);
             }
             if !self.steamvr_message.is_empty() {
@@ -1052,17 +1110,30 @@ impl App {
     }
 
     fn steamvr_status(&self, ui: &mut Ui) {
-        ui.label(RichText::new("SteamVR").size(17.).strong());
-        let status = match &self.vr {
-            Some(vr) if vr.visible() => tr("接続済み · キーボード表示中"),
-            Some(_) => tr("接続済み"),
-            None => tr("未接続"),
+        ui.label(RichText::new("SteamVR").size(15.).strong());
+        let palette = Palette::of(ui.ctx());
+        let (status, color) = match (&self.vr, self.reconnect.phase()) {
+            (Some(vr), _) if vr.visible() => (tr("接続済み · キーボード表示中"), palette.success),
+            (Some(_), _) => (tr("接続済み"), palette.success),
+            (
+                None,
+                Phase::Waiting {
+                    awaiting_exit: true,
+                },
+            ) => (tr("SteamVRの終了を待っています"), palette.warning_ink),
+            (None, Phase::Waiting { .. }) => (
+                tr("SteamVRの起動を待っています。起動すると自動で再接続します"),
+                palette.warning_ink,
+            ),
+            (None, Phase::TearingDown { .. } | Phase::Connecting) => {
+                (tr("SteamVRに再接続しています"), palette.warning_ink)
+            }
+            (None, _) => (tr("未接続"), palette.secondary),
         };
-        let status = RichText::new(status);
-        ui.label(if self.vr.is_some() {
-            status.color(Palette::of(ui.ctx()).accent)
-        } else {
-            status.weak()
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(8., 8.), egui::Sense::hover());
+            ui.painter().circle_filled(rect.center(), 4., color);
+            ui.add(egui::Label::new(RichText::new(status).color(color)).wrap());
         });
     }
 
@@ -1074,83 +1145,94 @@ impl App {
                 } else {
                     tr("キーボードを開く")
                 };
-                let toggle_clicked = ui.button(toggle).clicked();
-                if ui.button(tr("VR の割り当てを編集")).clicked() {
+                let toggle_clicked = ui.add(primary(ui, toggle)).clicked();
+                if ui.button(tr("VRの割り当てを編集")).clicked() {
                     self.steamvr_message = vr.open_bindings(true).err().unwrap_or_default();
                 }
                 if ui.button(tr("切断")).clicked() {
+                    self.reconnect.disconnect();
                     self.disconnect();
                     self.steamvr_message.clear();
                 } else if toggle_clicked {
                     self.toggle();
                 }
-            } else if ui.add(primary(ui, tr("SteamVR に接続"))).clicked() {
-                self.connect(ui.ctx());
+            } else {
+                if ui.add(primary(ui, tr("SteamVRに接続"))).clicked() {
+                    self.connect(ui.ctx());
+                }
+                if matches!(self.reconnect.phase(), Phase::Waiting { .. })
+                    && ui.button(tr("自動再接続を停止")).clicked()
+                {
+                    self.reconnect.disconnect();
+                    self.steamvr_message.clear();
+                }
             }
         });
     }
 
-    fn settings_panel(&mut self, ui: &mut Ui) {
-        panel(ui).show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.label(RichText::new(tr("設定")).size(18.).strong());
-            ui.add_space(5.);
-            if ui.available_width() >= WIDE_LAYOUT {
-                ui.columns_const(|[destination, controls]| {
-                    self.destination_settings(destination);
-                    self.control_settings(controls);
-                });
-            } else {
-                self.destination_settings(ui);
-                ui.add_space(10.);
-                ui.separator();
-                ui.add_space(10.);
-                self.control_settings(ui);
-            }
-
-            ui.add_space(10.);
-            ui.separator();
-            ui.add_space(10.);
-            self.translation_settings(ui);
-            ui.add_space(10.);
-            ui.separator();
-            ui.add_space(10.);
-            self.typo_settings(ui);
-            ui.add_space(10.);
-            self.typo_report_settings(ui);
-            ui.add_space(10.);
-            ui.separator();
-            ui.add_space(10.);
-            self.learning_settings(ui);
-            ui.add_space(10.);
-            ui.separator();
-            ui.add_space(10.);
-            if let Some(action) = self.update.show(ui) {
-                self.update_action(action, ui.ctx());
-            }
-            ui.add_space(10.);
-            if !self.settings_message.is_empty() {
-                let message = RichText::new(&self.settings_message).small();
-                ui.label(if self.settings_error {
-                    message.color(ui.visuals().error_fg_color)
+    fn settings_page(&mut self, ui: &mut Ui) {
+        match self.page {
+            Page::Keyboard => return,
+            Page::Connection => {
+                if ui.available_width() >= WIDE_LAYOUT {
+                    ui.columns_const(|[destination, controls]| {
+                        section(destination, tr("送信先"), |ui| {
+                            self.destination_settings(ui)
+                        });
+                        section(controls, tr("VRキーボード"), |ui| {
+                            self.control_settings(ui)
+                        });
+                    });
                 } else {
-                    message.weak()
+                    section(ui, tr("送信先"), |ui| self.destination_settings(ui));
+                    ui.add_space(20.);
+                    section(ui, tr("VRキーボード"), |ui| self.control_settings(ui));
+                }
+            }
+            Page::Translation => section(ui, tr("翻訳"), |ui| self.translation_settings(ui)),
+            Page::Typo => {
+                section(ui, tr("誤字修正"), |ui| {
+                    self.typo_settings(ui);
+                    ui.add_space(12.);
+                    self.typo_report_settings(ui);
+                });
+                ui.add_space(20.);
+                section(ui, tr("学習・予測変換"), |ui| {
+                    self.learning_settings(ui)
                 });
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui
-                    .add_enabled(
-                        self.draft != self.settings
-                            || !self.api_key_edits.is_empty()
-                            || self.api_key_before_url.is_some()
-                            || self.translation_key_edit.is_some(),
-                        primary(ui, tr("設定を保存")),
-                    )
-                    .clicked()
-                {
-                    self.save_draft(ui.ctx());
+            Page::Update => card(ui, |ui| {
+                if let Some(action) = self.update.show(ui) {
+                    self.update_action(action, ui.ctx());
                 }
+            }),
+        }
+        ui.add_space(20.);
+        self.save_bar(ui);
+    }
+
+    fn save_bar(&mut self, ui: &mut Ui) {
+        if !self.settings_message.is_empty() {
+            let message = RichText::new(&self.settings_message);
+            ui.label(if self.settings_error {
+                message.color(ui.visuals().error_fg_color)
+            } else {
+                message.weak()
             });
+        }
+        let changed = self.draft != self.settings
+            || !self.api_key_edits.is_empty()
+            || self.api_key_before_url.is_some()
+            || self.translation_key_edit.is_some();
+        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+            let button = if changed {
+                primary(ui, tr("設定を保存"))
+            } else {
+                Button::new(tr("設定を保存"))
+            };
+            if ui.add_enabled(changed, button).clicked() {
+                self.save_draft(ui.ctx());
+            }
         });
     }
 
@@ -1163,7 +1245,6 @@ impl App {
     }
 
     fn destination_settings(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(tr("送信先")).weak());
         dashboard::destination_options(ui, &mut self.draft.destination);
         let hint = if self.draft.destination == Destination::Osc {
             dashboard::osc_query_option(
@@ -1192,7 +1273,7 @@ impl App {
     }
 
     fn control_settings(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(tr("Windows 開閉ショートカット")).weak());
+        ui.label(tr("Windows開閉ショートカット"));
         ui.add(
             widgets::text_input(&mut self.draft.hotkey)
                 .hint_text("Ctrl+Shift+F8")
@@ -1207,7 +1288,6 @@ impl App {
 
     fn translation_settings(&mut self, ui: &mut Ui) {
         let translation = &mut self.draft.translation;
-        ui.label(RichText::new(tr("翻訳")).weak());
         widgets::checkbox(
             ui,
             &mut translation.enabled,
@@ -1216,7 +1296,7 @@ impl App {
         if !translation.enabled {
             return;
         }
-        ui.label(tr("OpenAI 互換 API の URL"));
+        ui.label(tr("OpenAI互換APIのURL"));
         ui.add(system_one_field(&mut translation.url).hint_text("http://127.0.0.1:1234/v1"));
         ui.label(tr("モデル名（任意）"));
         ui.add(system_one_field(&mut translation.model));
@@ -1251,11 +1331,11 @@ impl App {
             .clone()
             .flatten()
             .unwrap_or_default();
-        ui.label(tr("API キー（任意）"));
+        ui.label(tr("APIキー（任意）"));
         let placeholder = if saved && !removed {
             tr("保存済み（変更する場合は入力）")
         } else {
-            tr("API キーを入力")
+            tr("APIキーを入力")
         };
         if ui
             .add(api_key_input(&mut text, placeholder).id_salt("translation_api_key"))
@@ -1276,14 +1356,13 @@ impl App {
 
     /// Whether chosen words are learned for predictions, and the way to forget them.
     fn learning_settings(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new(tr("学習・予測変換")).weak());
         widgets::checkbox(
             ui,
             &mut self.draft.learn_words,
             tr("選んだ語を学習して、変換候補と予測に使う"),
         );
         ui.label(
-            RichText::new(tr("学習した語は、この PC にだけ保存されます"))
+            RichText::new(tr("学習した語は、このPCにだけ保存されます"))
                 .small()
                 .weak(),
         );
@@ -1292,7 +1371,7 @@ impl App {
             .add_enabled(
                 count > 0,
                 Button::new(tr_args(
-                    "学習した語をすべて削除（{0} 件）",
+                    "学習した語をすべて削除（{0}件）",
                     &[&count.to_string()],
                 )),
             )
@@ -1314,7 +1393,7 @@ impl App {
             tr("誤字・誤変換の報告を許可する"),
         );
         let notice = tr(
-            "打ち直しが誤字や誤変換の修正と判定されると、修正前後の語、入力言語、アプリのバージョンが ViME の運営者に自動送信され、変換精度の分析と改善に使われます。送信する語に個人情報や機密情報が含まれる可能性があります。設定でいつでもオフにできます。",
+            "打ち直しが誤字や誤変換の修正と判定されると、修正前後の語、入力言語、アプリのバージョンがViMEの運営者に自動送信され、変換精度の分析と改善に使われます。送信する語に個人情報や機密情報が含まれる可能性があります。設定でいつでもオフにできます。",
         );
         ui.label(RichText::new(notice).small().weak());
         if !crate::keyboard::typo_reporting_available() {
@@ -1328,7 +1407,6 @@ impl App {
 
     fn typo_settings(&mut self, ui: &mut Ui) {
         let typo = &mut self.draft.typo;
-        ui.label(RichText::new(tr("誤字修正")).weak());
         egui::ComboBox::from_id_salt("typo_provider")
             .selected_text(typo.provider.label())
             .show_ui(ui, |ui| {
@@ -1391,12 +1469,12 @@ impl App {
                 .unwrap_or_default()
                 .to_owned(),
         };
-        ui.label(tr("API キー"));
+        ui.label(tr("APIキー"));
         let removed = matches!(edit, Some(None));
         let placeholder = if saved && !removed {
             tr("保存済み（変更する場合は入力）")
         } else {
-            tr("API キーを入力")
+            tr("APIキーを入力")
         };
         if ui
             .add(
@@ -1469,7 +1547,7 @@ impl App {
         if device != before {
             self.model_error = None;
         }
-        ui.label(RichText::new(tr("入力の判定はこの PC 内で行います")).small());
+        ui.label(RichText::new(tr("入力の判定はこのPC内で行います")).small());
         if let Some(download) = &self.model_download {
             let received = download.received();
             let total = download.total();
@@ -1493,17 +1571,17 @@ impl App {
             }
             ui.ctx().request_repaint_after(Duration::from_millis(150));
         } else if local_d1::installed(&self.directory, device) {
-            ui.label(tr("d1-2B Q4_K_M をダウンロード済み"));
+            ui.label(tr("d1-2B Q4_K_Mをダウンロード済み"));
         } else {
             let bytes = local_d1::required_bytes(&self.directory, device) as f64;
             let label = if local_d1::model_available(&self.directory) {
                 tr_args(
-                    "推論エンジンをダウンロード（約 {0} MB）",
+                    "推論エンジンをダウンロード（約{0} MB）",
                     &[&format!("{:.0}", bytes / 1_000_000.)],
                 )
             } else {
                 tr_args(
-                    "モデルをダウンロード（約 {0} GB）",
+                    "モデルをダウンロード（約{0} GB）",
                     &[&format!("{:.1}", bytes / 1_000_000_000.)],
                 )
             };
@@ -1527,7 +1605,7 @@ impl App {
     /// Kyoto University only when the user asks and is counted on this PC.
     fn misconversion_panel(&mut self, ui: &mut Ui) {
         ui.add_space(8.);
-        ui.label(RichText::new(tr("日本語の誤変換データ（任意）")).weak());
+        ui.label(RichText::new(tr("日本語の誤変換データ（任意）")).strong());
         if let Some(download) = &self.misconversion_download {
             if download.summarizing() {
                 ui.horizontal(|ui| {
@@ -1578,7 +1656,7 @@ impl App {
             let megabytes = misconversions::DATA_BYTES as f64 / 1_000_000.;
             if ui
                 .button(tr_args(
-                    "ダウンロード（約 {0} MB）",
+                    "ダウンロード（約{0} MB）",
                     &[&format!("{megabytes:.0}")],
                 ))
                 .clicked()
@@ -1622,10 +1700,10 @@ impl App {
         let mut overrides = profile.overrides;
         let previous = overrides.clone();
         ui.add_space(8.);
-        ui.label(RichText::new(tr("キャリブレーション")).weak());
+        ui.label(RichText::new(tr("キャリブレーション")).strong());
         if let Some(measurement) = profile.measurement {
             ui.label(tr_args(
-                "逐次 p95 {0} ms · 選択時 p95 {1} ms · 実測 {2} req/s",
+                "逐次p95 {0} ms · 選択時p95 {1} ms · 実測{2} req/s",
                 &[
                     &measurement.sequential_p95_ms.to_string(),
                     &measurement.p95_ms.to_string(),
@@ -1656,7 +1734,7 @@ impl App {
             .as_ref()
             .is_some_and(|(target, _)| target == &key)
         {
-            ui.label(tr("計測中（最大 60 秒）"));
+            ui.label(tr("計測中（最大60秒）"));
         } else if let Some((target, error)) = &self.calibration_error
             && target == &key
         {
@@ -1848,14 +1926,17 @@ impl eframe::App for App {
         if std::mem::take(&mut self.auto_connect) {
             self.connect(context);
         }
+        self.poll_reconnect(context);
         if self.hotkeys.as_ref().is_some_and(Hotkeys::pressed) {
             self.toggle();
         }
         if let Some(vr) = &mut self.vr {
             let frame = vr.poll();
-            if frame.quit {
+            if let Some(loss) = frame.lost {
+                self.reconnect.lost(loss, vr.visible());
                 self.disconnect();
-                self.steamvr_message = tr("SteamVR との接続が終了しました").into();
+                self.reconnect.torn_down(Instant::now());
+                self.steamvr_message = tr("SteamVRとの接続が終了しました").into();
             } else {
                 let resume_world =
                     self.dashboard_visible && !frame.dashboard_visible && vr.visible();
@@ -1975,9 +2056,9 @@ impl App {
             steamvr_auto_launch_warning(ui);
         }
         let margin = if ui.available_width() >= WIDE_LAYOUT {
-            Margin::symmetric(27, 18)
+            Margin::symmetric(24, 20)
         } else {
-            Margin::symmetric(14, 12)
+            Margin::symmetric(16, 12)
         };
         Frame::new()
             .fill(Palette::of(ui.ctx()).panel)
@@ -1999,6 +2080,72 @@ impl App {
                         });
                     });
             });
+        self.release_notes_popup(ui.ctx());
+    }
+
+    fn release_notes_popup(&mut self, context: &egui::Context) {
+        if !self.release_notes_open {
+            return;
+        }
+        let notes = release_notes::bundled(i18n::language());
+        let screen = context.content_rect();
+        let width = (screen.width() - 72.).clamp(240., 520.);
+        let height = (screen.height() - 200.).max(96.);
+        let clicked = egui::Modal::new(egui::Id::unique("release_notes"))
+            .frame(panel(Palette::of(context)).inner_margin(20))
+            .show(context, |ui| {
+                ui.set_width(width);
+                ui.label(
+                    RichText::new(tr_args("ViME {0}の新機能", &[CURRENT_VERSION]))
+                        .size(20.)
+                        .strong(),
+                );
+                ui.add_space(12.);
+                ScrollArea::vertical()
+                    .max_height(height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        for paragraph in &notes.intro {
+                            ui.label(paragraph);
+                        }
+                        for section in &notes.sections {
+                            ui.add_space(16.);
+                            ui.label(RichText::new(&section.heading).size(15.).strong());
+                            for item in &section.items {
+                                ui.add_space(8.);
+                                if let Some(title) = &item.title {
+                                    ui.label(RichText::new(title).strong());
+                                }
+                                ui.label(RichText::new(&item.body).weak());
+                            }
+                        }
+                    });
+                ui.add_space(16.);
+                ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
+                    ui.add(primary(ui, tr("閉じる")).min_size(egui::vec2(96., 32.)))
+                        .clicked()
+                })
+                .inner
+            })
+            .inner;
+        let escaped =
+            context.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        if clicked || escaped {
+            self.dismiss_release_notes(context);
+        }
+    }
+
+    fn dismiss_release_notes(&mut self, context: &egui::Context) {
+        self.release_notes_open = false;
+        if let Err(error) =
+            release_notes::acknowledge(&mut self.settings, &self.directory, CURRENT_VERSION)
+        {
+            self.settings_error = true;
+            self.settings_message = tr_args("設定を保存できません ({0})", &[&error.to_string()]);
+        }
+        self.draft.last_seen_release_notes_version =
+            self.settings.last_seen_release_notes_version.clone();
+        context.request_repaint();
     }
 }
 
@@ -2011,12 +2158,12 @@ fn steamvr_auto_launch_warning(ui: &mut Ui) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(
-                RichText::new(tr("SteamVR 起動時の ViME 自動起動がオフです"))
+                RichText::new(tr("SteamVR起動時のViME自動起動がオフです"))
                     .color(ink)
                     .strong(),
             );
             ui.label(
-                RichText::new(tr("SteamVR の「スタートアップ／シャットダウン」→「スタートアップオーバーレイアプリを選択」で ViME をオンにしてください。"))
+                RichText::new(tr("SteamVRの「スタートアップ／シャットダウン」→「スタートアップオーバーレイアプリを選択」でViMEをオンにしてください。"))
                     .color(ink),
             );
         });
@@ -2026,13 +2173,27 @@ fn primary<'a>(ui: &Ui, label: &str) -> Button<'a> {
     dashboard::primary(ui.ctx(), label)
 }
 
-fn panel(ui: &Ui) -> Frame {
-    let palette = Palette::of(ui.ctx());
+fn panel(palette: &Palette) -> Frame {
     Frame::new()
         .fill(palette.card)
         .stroke(Stroke::new(1., palette.border))
-        .corner_radius(12)
-        .inner_margin(Margin::symmetric(16, 12))
+        .corner_radius(8)
+        .inner_margin(16)
+}
+
+fn card(ui: &mut Ui, content: impl FnOnce(&mut Ui)) {
+    panel(Palette::of(ui.ctx())).show(ui, |ui| {
+        ui.set_min_width(ui.available_width());
+        content(ui);
+    });
+}
+
+fn section(ui: &mut Ui, title: &str, content: impl FnOnce(&mut Ui)) {
+    card(ui, |ui| {
+        ui.label(RichText::new(title).size(15.).strong());
+        ui.add_space(8.);
+        content(ui);
+    });
 }
 
 fn windows_fonts() -> FontDefinitions {

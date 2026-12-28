@@ -222,7 +222,11 @@ impl Board<'_> {
 
     fn background(&self, shift: f32) {
         // The light panel needs more transparency for the scene to show through.
-        let opacity = if self.palette.dark { 238 } else { 204 };
+        let opacity = match (self.feedback.is_some(), self.palette.dark) {
+            (false, _) => 255,
+            (true, true) => 238,
+            (true, false) => 204,
+        };
         self.ui.painter().rect(
             self.box_abs(4., 4., 852., 416. + shift),
             24. * self.scale,

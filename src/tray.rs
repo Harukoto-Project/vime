@@ -170,7 +170,7 @@ impl State {
         let y = (position >> 16) as i16 as i32;
         let wide = |text: &str| text.encode_utf16().chain([0]).collect::<Vec<_>>();
         let open = wide(tr("ウィンドウを開く"));
-        let exit = wide(tr("ViME を終了"));
+        let exit = wide(tr("ViMEを終了"));
         let selected = unsafe {
             let menu = CreatePopupMenu();
             if menu.is_null() {

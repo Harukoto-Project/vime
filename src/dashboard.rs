@@ -186,7 +186,7 @@ fn settings(
         destination_options(output, &mut draft.destination);
         output.add_space(10.);
         if draft.destination == Destination::Osc {
-            output.label(tr("VRChat の OSC を有効にしてください"));
+            output.label(tr("VRChatのOSCを有効にしてください"));
             output.add_space(8.);
             osc_query_option(output, draft, osc_port);
             output.horizontal(|ui| {
@@ -207,10 +207,10 @@ fn settings(
                 tr("入力中状態をVRChatに送信"),
             );
         } else {
-            output.label(tr("VRアプリの入力欄を開き、Windows で前面にします"));
+            output.label(tr("VRアプリの入力欄を開き、Windowsで前面にします"));
         }
 
-        controls.heading(tr("VR キーボード"));
+        controls.heading(tr("VRキーボード"));
         controls.add_space(7.);
         controls.label(tr("右スティック押し込みで開閉"));
         controls.label(tr("トリガーでキーを選択"));
@@ -224,7 +224,7 @@ fn settings(
         controls.add_space(10.);
         controls.label(tr("キーボード幅"));
         controls.add(widgets::Slider::new(&mut draft.overlay_width, 0.65..=1.65).suffix(" m"));
-        controls.label(tr_args("Windows の開閉キー  {0}", &[&applied.hotkey]));
+        controls.label(tr_args("Windowsの開閉キー  {0}", &[&applied.hotkey]));
         keyboard_theme_options(controls, &mut draft.keyboard_theme);
         controls.add_space(10.);
         controls.label(tr("言語"));
@@ -234,8 +234,13 @@ fn settings(
     ui.separator();
     ui.add_space(10.);
     ui.horizontal(|ui| {
-        let save = primary(ui.ctx(), tr("設定を保存"));
-        if ui.add_enabled(draft != applied, save).clicked() {
+        let changed = draft != applied;
+        let save = if changed {
+            primary(ui.ctx(), tr("設定を保存"))
+        } else {
+            Button::new(tr("設定を保存"))
+        };
+        if ui.add_enabled(changed, save).clicked() {
             command = Some(Command::SaveSettings);
         }
         if !message.is_empty() {
@@ -269,7 +274,7 @@ pub fn keyboard_theme_options(ui: &mut Ui, theme: &mut KeyboardTheme) {
 
 pub fn osc_query_option(ui: &mut Ui, draft: &mut Settings, port: Option<u16>) {
     ui.horizontal_wrapped(|ui| {
-        widgets::checkbox(ui, &mut draft.osc_query, tr("OSCQuery で自動検出"));
+        widgets::checkbox(ui, &mut draft.osc_query, tr("OSCQueryで自動検出"));
         if draft.osc_query
             && let Some(port) = port
         {
@@ -280,9 +285,9 @@ pub fn osc_query_option(ui: &mut Ui, draft: &mut Settings, port: Option<u16>) {
 
 pub fn osc_port_label(draft: &Settings) -> &'static str {
     if draft.osc_query {
-        tr("未検出時の UDP ポート")
+        tr("未検出時のUDPポート")
     } else {
-        tr("UDP ポート")
+        tr("UDPポート")
     }
 }
 
